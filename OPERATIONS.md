@@ -70,6 +70,8 @@ What to exclude, and why, before comparing anything to anything.
 | 2026-11-06 18:00 – 2026-11-13 17:31 UTC | Back on air, angle-iron base stake, **joints partly retained** | 6 d 23 h 31 m. Some stop collars were already fitted during this stretch; how many and on what date is not recorded |
 | **2026-11-13 17:31 – 18:23 UTC** | **Radio powered off, Pi running, mast lowered and the collar set completed** | **52 m. No RF in either direction. Small enough to ignore in practice, recorded because an unwritten edge is worse than a small one** |
 | 2026-11-13 18:23 UTC onward | Back on air, all 13 stop collars fitted | Current baseline. **Height still not confirmed** |
+| through 2026-11-28 17:42 UTC | Gated traffic on `TX_VIA = WIDE1-1,WIDE2-2` (three hops) | Every W3YA-1 control rate, gated-repeat figure and `w3ya_matrix.py` baseline was measured here. Two hops from 12:42 EST, so TX-side reach on MESSAGES is not comparable across that edge. Beacons are unaffected: `BEACON_VIA` never moved |
+| through 2026-11-28 17:45 UTC | Direwolf at its default `ARATE` 44100 | 36.75 samples/symbol at 1200 baud. 48000 from 12:45 EST. The 2026-11-26 sweep found no difference at 89 and 95 B, but that was measured on three hops, so it does not carry across the row above |
 
 **That planned outage happened on 2026-11-13 and it was 52 minutes, as
 predicted here.** Radio off 12:31 EST, back on 13:23 EST. **The whole cycle fits
@@ -206,50 +208,100 @@ ability wanted on the day a storm is forecast.
 
 ## The log
 
-### 2026-11-28 — handheld transmit path un-pinned; indoor downlink failure localized
+### 2026-11-28 — handheld path un-pinned; indoor downlink localized;
+### `TX_VIA` to two hops and `ARATE` 48000 deployed
+
+Two separate pieces of work on one day: a field diagnosis that touched nothing,
+and two configuration deploys afterwards.
+
+#### Field diagnosis, 11:20-12:00 EST, read-only
 
 **KD3CCO-7 (FT5D) path returned from `W3YA-1` to `WIDE1-1,WIDE2-1`, about 11:42
-EST (16:42 UTC), in the field.** The gateway transmitted nothing by hand all
-day and its configuration was unchanged during the diagnosis; the `TX_VIA`
-edit below was made afterwards and is not deployed as of this entry. The explicit `W3YA-1` path was
-a deliberate test for the W3YA-1 investigation, left in place afterwards: while
-it ran, every copy of the handheld in the log reached this receiver through
-W3YA-1 because nothing else was asked to repeat it. The 2026-11-08 archive has
-the path generic, so the 11-07/11-08 measurement window is unaffected.
+EST (16:42 UTC), in the field.** The explicit `W3YA-1` path was a deliberate
+test for the W3YA-1 investigation, left in place afterwards: while it ran, every
+copy of the handheld in the log reached this receiver through W3YA-1 because
+nothing else was asked to repeat it. The 2026-11-08 archive has the path
+generic, so the 11-07/11-08 measurement window is unaffected.
 `WIDE1-1,WIDE2-1` is the normal state.
 
 **Effect, immediate.** One beacon at 11:44:43 arrived four ways in seventeen
 seconds: direct at audio level 25, W3YA-1 first hop, then WO3T-1 and KE4MHE-10
 on the second. Previously one copy.
 
-**Downlink, same session.** Six distinct gated messages to the handheld failed
-between 11:21:00 and 11:51:54 EST (5611, 5612, 5613, 5614, 5615, 5617) while it
-sat inside the South Atherton McDonald's, every one transmitted and digipeated
+**Downlink.** Six distinct gated messages to the handheld failed between
+11:21:00 and 11:51:54 EST (5611, 5612, 5613, 5614, 5615, 5617) while it sat
+inside the South Atherton McDonald's, every one transmitted and digipeated
 (WO3T-1, KE4MHE-10, N3SNN-3), none acknowledged. 5616 never reached this
-gateway from APRS-IS; 5618 followed the move outside.
-Bidirectional messaging worked within a minute of the operator walking out to
-the parking lot: `@self McD 8{62` heard direct at 11:56:41, `ack62` back at
-11:56:42. Same radio, same rubber duck, same path, same digipeaters, about
-twenty meters. **Building penetration at the handheld, and nothing in the
-gateway.**
+gateway from APRS-IS; 5618 followed the move outside. Bidirectional messaging
+worked within a minute of the operator walking out to the parking lot:
+`@self McD 8{62` heard direct at 11:56:41, `ack62` back at 11:56:42. Same
+radio, same rubber duck, same path, same digipeaters, about twenty meters.
+**Building penetration at the handheld, and nothing in the gateway.**
 
 **Also established:** N3TJJ-7 and N3TJJ-13 gate to KD3CCO-7 as well. All three
 igates transmitted `ack62` within eighteen seconds. Measured audio levels into
-this receiver that session: W3YA-1 19-20, KE4MHE-10 34-36, WO3T-1 39-41.
+this receiver during that session, at ARATE 44100: W3YA-1 19-20, KE4MHE-10
+34-36, WO3T-1 39-41.
 
-Diagnosis was read-only, over SSH and the web monitor. `selftest` was not run.
+The gateway was not touched during the diagnosis and transmitted nothing by
+hand. Everything above came from SSH and the web monitor.
 
-**`TX_VIA` corrected from `WIDE1-1,WIDE2-2` to `WIDE1-1,WIDE2-1` in
-`igate.conf`, after the field session. Edited in the repository only, NOT yet
-deployed or restarted.** The third relay was never argued for: the rationale in
-`igate.conf` describes a near digipeater plus one wide hop, and the
-`BEACON_VIA` note has always called `TX_VIA` two hops. Of the 35 echoes of
-gated traffic heard on 2026-11-28, 26 had consumed one hop, 8 two, and one all
-three (`N3SNN-3,WIDE1,K3DNA,WO3T-1,WIDE2*`, 11:26:01 EST), which delivered
-nothing,
-which is a lower bound rather than a count since a distant third-hop relay is
-not heard here. **Every W3YA-1 control rate and gated-repeat figure in AGENTS.md
-predates this change and was measured on three hops.**
+#### `TX_VIA` to two hops, deployed 12:42 EST
+
+**`TX_VIA` corrected from `WIDE1-1,WIDE2-2` to `WIDE1-1,WIDE2-1`.** The third
+relay was never argued for: the rationale in `igate.conf` describes a near
+digipeater plus one wide hop, and the `BEACON_VIA` note has always called
+`TX_VIA` two hops. Of the 35 echoes of gated traffic this receiver heard earlier
+on 2026-11-28, 26 had consumed one hop, 8 two, and one all three
+(`N3SNN-3,WIDE1,K3DNA,WO3T-1,WIDE2*`, 11:26:01 EST), which delivered nothing.
+That is a lower bound rather than a count, since a distant third-hop relay is
+not heard here at all.
+
+Confirmed live as `IGTXVIA   0 WIDE1-1,WIDE2-1`, and on air at 12:47:02 in the
+selftest frame below. **Every W3YA-1 control rate and gated-repeat figure in
+AGENTS.md predates this change and was measured on three hops**, including the
+`w3ya_matrix.py` baseline.
+
+#### `AUDIO_RATE = 48000`, deployed 12:45 EST
+
+The key had been sitting in `igate.conf` since 2026-11-26 while the
+`deploy_igate.sh` support for it stayed uncommitted, so the Pi had no `ARATE`
+line and Direwolf ran at its default 44100. Copying `igate.conf` alone at 12:42
+shipped the key to a script that did not know it: **the file asserted 48000
+while the radio ran 44100, silently, with no warning.** Both were deployed
+together at 12:45 and the gap is closed.
+
+**Read the Direwolf startup banner, not the generated `ARATE` line.** The
+banner is what the process actually did:
+
+```
+Channel 0: 1200 baud, AFSK 1200 & 2200 Hz, A+, 48000 sample rate / 3.
+```
+
+Receiver health after the change: 8 decodes in a 60-second window, KE4MHE-10 at
+34-35 against 34-36 before. **W3YA-1 read 34 in that window against 19-20
+earlier the same day, which is not yet a comparison** -- single frames, a path
+Direwolf labels only "probably W3YA-1", and the handheld moved between the two
+measurements. Do not treat it as evidence against the W3YA-1 level asymmetry
+noted in AGENTS.md until it is measured properly.
+
+#### Selftest, 12:47 EST — PASS
+
+First deliberate transmission of the day, after both deploys.
+
+```
+12:47:02  [0L] KD3CCO-10>APDW17,WIDE1-1,WIDE2-1:}KD3CCO-1>APRS,TCPIP,KD3CCO-10*::KD3CCO-7 :selftest 34{34
+12:47:06  KD3CCO-7>APY05D,WIDE1-1,WIDE2-1::KD3CCO-1 :ack34
+```
+
+Four seconds from transmission to acknowledgement. The ack arrived four ways:
+direct, via W3YA-1, via W3YA-1 then WO3T-1, and via KE4MHE-10. The gated
+selftest is a 94-byte frame, the longest this station sends, and KE4MHE-10
+repeated it at 12:47:15, so transmit at 48000 is decoded by digipeaters and by
+the handheld.
+
+Both restarts were momentary; direwolf pid 31156 started 12:45:25. No planned
+outage window and nothing to exclude from the 2026-11-28 UTC day.
 
 ### 2026-11-13 — the collar set completed, 13 of them; 52-minute planned outage
 
