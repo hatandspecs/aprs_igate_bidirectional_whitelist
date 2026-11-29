@@ -1,0 +1,27 @@
+# Offline analysis of the gateway's frame archive (w3ya_*.py). Not needed to
+# run the gateway itself.
+#
+#   conda env create -f environment-analysis.yml
+#   conda run -n aprs_analysis python w3ya_variables.py LOGDIR --tocalls tocalls.yaml
+#
+# statsmodels: GLMs, cluster-robust Wald tests, conditional logit, GAMs.
+# pymc + bambi: mixed-effects logistic regression with crossed random effects
+#   (transmitter x frame content), which statsmodels can only approximate.
+# scikit-learn + shap: gradient boosting as an exploratory check for
+#   interactions the regressions did not specify.
+name: aprs_analysis
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - pandas
+  - scipy
+  - statsmodels
+  - patsy
+  - matplotlib
+  - scikit-learn
+  - pymc
+  - bambi
+  - arviz
+  - shap

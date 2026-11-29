@@ -72,6 +72,7 @@ What to exclude, and why, before comparing anything to anything.
 | 2026-11-13 18:23 UTC onward | Back on air, all 13 stop collars fitted | Current baseline. **Height still not confirmed** |
 | through 2026-11-28 17:42 UTC | Gated traffic on `TX_VIA = WIDE1-1,WIDE2-2` (three hops) | Every W3YA-1 control rate, gated-repeat figure and `w3ya_matrix.py` baseline was measured here. Two hops from 12:42 EST, so TX-side reach on MESSAGES is not comparable across that edge. Beacons are unaffected: `BEACON_VIA` never moved |
 | through 2026-11-28 17:45 UTC | Direwolf at its default `ARATE` 44100 | 36.75 samples/symbol at 1200 baud. 48000 from 12:45 EST. The 2026-11-26 sweep found no difference at 89 and 95 B, but that was measured on three hops, so it does not carry across the row above |
+| **2026-11-29 16:43 – 18:42 UTC** | **KISS port 8001 open; E1 and E2 test sweeps (192 frames on `W3YA-1`, `WIDE1-1`, `WIDE2-1`); preamble varied 150 to 450 ms during E1** | Exclude from any channel-load, beacon or gated-traffic figure. Two momentary restarts, 16:43 and 18:42 UTC. Own beacons in the E1 window went out at whatever `TXDELAY` was last set |
 
 **That planned outage happened on 2026-11-13 and it was 52 minutes, as
 predicted here.** Radio off 12:31 EST, back on 13:23 EST. **The whole cycle fits
@@ -207,6 +208,26 @@ ability wanted on the day a storm is forecast.
 ---
 
 ## The log
+
+### 2026-11-29 — preamble and path sweeps against W3YA-1; config restored
+
+Operator-approved test transmissions from KD3CCO-10, results in AGENTS.md
+("The preamble experiment, E1 and E2").
+
+- 11:43 EST: `igate.conf` backed up as `igate.conf.bak-kissport-2026-11-29`,
+  `KISS_PORT = 8001`, `sudo systemctl restart aprs-igate.service`.
+- 11:46 to 12:47 EST: E1, 120 messages to `TESTLEN` on `W3YA-1`, 30 s apart,
+  preamble set per frame by KISS `TXDELAY` (150, 300, 450 ms), restored to
+  300 ms at the end.
+- 12:47 to 13:42 EST: E2, 72 status frames on `W3YA-1`, `WIDE1-1` and
+  `WIDE2-1`, 45 s apart, 300 ms preamble.
+- 13:42 EST: `igate.conf` restored from the backup (md5 `d030a5cf...`),
+  service restarted. Verified `KISSPORT 0`, `IGTXVIA 0 WIDE1-1,WIDE2-1`,
+  `ARATE 48000`, no `TXDELAY` line, nothing listening on 8001.
+
+Channel cost: about three minutes of transmissions for E1 and four for E2,
+relays included. The scheduled selftest fired at 12:46:32 EST inside E1 and
+transmitted normally.
 
 ### 2026-11-28 — handheld path un-pinned; indoor downlink localized;
 ### `TX_VIA` to two hops and `ARATE` 48000 deployed

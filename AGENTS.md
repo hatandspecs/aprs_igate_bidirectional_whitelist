@@ -1048,6 +1048,14 @@ Audited over **166,803 frames in twelve logs**, 2026-10-27 to 2026-11-15:
 
 ### The 2026-11-26 three-transmitter result: it is the modem, not the station
 
+> **Qualified 2026-11-29.** The archive census shows the channel's four
+> hardware-modem digipeaters (K3DNA and NJ3T-4 on KPC-3, WO3T-1 and W3VO-1 on
+> UIdigi) relayed **2 of 1,375** at 89 to 96 B, so "hardware modem gets
+> through" does not hold across the channel. The 4/7 below is a property of
+> the FT5DR, not of hardware modems. See "The population analysis" below.
+> The published 2026-11-26 article was rewritten in place on 2026-11-29 to
+> drop the modem conclusion; it now reports the census and the preamble test.
+
 A second transmitter was built for the day: **KD3CCO-9**, an FTX-1 Optima on
 the laptop, Direwolf in the project's own Docker image, 20 W to an N9TAX.
 That is a different radio, sound card, antenna and power level from the
@@ -1131,6 +1139,197 @@ the dedupe window. To bring the station back up:
   with no boost or source control, and `USB OUT LEVEL` moves nothing in
   either the MODE FM or MODE DATA group. The laptop is a weak second witness
   only; it saw 7 relays where the Pi saw 24. **The Pi is the instrument.**
+
+### The population analysis: every station W3YA-1 hears (2026-11-28/29)
+
+Read-only analysis of the whole archive, 2026-10-22 to 2026-11-29 UTC, for
+every transmitter W3YA-1 can hear, not only this station. Written up as
+`hamradio-source/_articles/w3ya-relay-variables-2026-11.md` (unpublished),
+which absorbed the earlier census draft. The data live in
+`archive-2026-11-28/` (gitignored): 21 Pi logs plus `frames-2026-11-28-live.log.gz`,
+`tocalls.yaml`, and the `report/`, `variables/`, `models/` outputs.
+
+| Script | Does | Env |
+|---|---|---|
+| `w3ya_modem_population.py` | Shared trial grouping and the per-transmitter table | any python3 |
+| `w3ya_length_report.py` | Length histograms, relay-by-length, refusals tables | needs matplotlib |
+| `w3ya_variables.py` | 25 variables per trial, rate tables, clustered regressions; writes `trials.csv.gz` | `aprs_analysis` or `repeater_monitoring` |
+| `w3ya_models.py` | Seven models over `trials.csv.gz` (`--only 1,3,...`) | `aprs_analysis` only |
+
+**`aprs_analysis` is a conda env created 2026-11-28** from
+`environment-analysis.yml` (python 3.12, statsmodels, scikit-learn, PyMC,
+Bambi, ArviZ). It is the only env with PyMC and Bambi.
+
+- **A trial is one frame from one transmitter**, measured from that
+  transmitter's own copy, counted only when the next hop is `WIDEn-N` (N of 1
+  or more) or `W3YA-1` by name, and only for transmitters W3YA-1 relayed at
+  least once. 39,672 trials, 32 transmitters.
+- **Untimestamped logs (before 2026-11-08) are grouped by frame count**, a
+  10-frame window (`FRAME_WINDOW`), validated against 30 s time grouping on
+  the timestamped half.
+- **W3YA-1 has no duplicate filter.** It relays a frame again when a second
+  digipeater hands it back. An early version dropped those as duplicates and
+  threw away real refusals.
+- **A digipeater never relays itself.** `build_trials` skips trials where the
+  transmitter or source is the digipeater, or W3YA-1 is credited with
+  refusing its own frames.
+- **Mic-E detection must exclude `AP*` tocalls.** A regex on the destination
+  alone matched `APDW17`. Use `is_mice()`.
+- **Pooled dose-response curves mix stations.** Short `WIDE1-1` frames come
+  from well-heard stations and long ones from poorly heard ones; pooled, the
+  `WIDE1-1` half-rate point reads 69 B. Fitted with a plateau per transmitter
+  and one cliff per hop it is 82.3 B (78.9 to 87.8) against 91.7 B for
+  everything else.
+- **Cluster on frame content** (source plus information field) for any test:
+  W3NEP-2's most frequent frame alone appears 3,028 times.
+- **`archive-2026-10/` duplicates Pi data**; do not add it to a pooled run.
+
+Findings worth knowing:
+
+- **0 of 14,578 frames of 97 B or more relayed**, from every station. Longest
+  input relayed 95 B, longest emission 102 B.
+- **The edge is about 1.5 B wide (10 ms) and sits at 89 to 93 B for stations
+  whose short-frame relay rates differ 2.6 times.** That argues against signal
+  margin. The closest digipeaters (WO3T-1 32 km, K3DNA 23 km) fail long
+  frames as hard as anyone.
+- **Collisions, same-station bursts (1 to 2 s gap: OR 0.11) and W3YA-1
+  transmitting within 1 s all cut relays at every length.**
+- **Messages are relayed at about 0.04 to 0.18 times the odds of other types,
+  within each transmitter**, yet this station's own 76 B messages got 21/32
+  on 2026-11-26. Unexplained; the leading idea is several iGates gating the
+  same message within seconds.
+- **Bit pattern, twist, slicer count and stuffed bits predict nothing** once
+  length and station are fixed.
+- **The methods disagree on the hop alias.** Firth, the shared-cliff fit and
+  the GAM give `WIDE1-1` an edge 5 to 9 B earlier; gradient boosting credits
+  station and type instead; the matched-frame test has 15 long trials and
+  cannot decide. E2 below is the direct test.
+- **Relay rates rose from 2026-11-23** (82 B or less: 21 to 36% a day before,
+  40 to 46% after) with this station's mast unchanged. Cause unknown, and
+  much of it is station mix: other stations' trials at 82 B or less fell from
+  1,836 (11-13 to 11-22) to 472 (11-23 to 11-28).
+- **W3YA-1's manager, contacted 2026-11-12, replied on 2026-11-13 that they
+  would experiment at their end.** Checked 2026-11-29 for a change around
+  11-11 to 11-13: W3YA-1's tocall (`APN391`), beacon text and beacon paths are
+  identical across the archive; median relay delay is 1 s on every
+  timestamped day (the log's resolution); and excluding KE4MHE-10, the 89 to
+  96 B band ran 5/1,240 before 11-08, 3/519 for 11-08 to 11-12, 0/863 for
+  11-13 to 11-22, 1/227 after. Nothing at 97 B or more in any period. If
+  anything changed at the site, it did not move the length limit. No N3LI
+  station appears anywhere in the archive. The manager's email is private
+  correspondence: keep its contact details and the position it quotes out of
+  this repository and out of articles.
+
+Model caveats, so nobody quotes past them: the mixed model's largest R-hat is
+1.018 and its posterior was not saved (ArviZ 1.x `ValueError`); GAM penalty
+selection fails in statsmodels 0.15 (`AttributeError`) and the weights are
+fixed at 1; SHAP contradicted permutation importance and was dropped; Firth
+intervals are from 150 bootstrap resamples.
+
+### Archive tests of H3 to H6 (2026-11-29)
+
+`w3ya_arm2.py LOGDIR --trials-dir archive-2026-11-28/arm2 --out archive-2026-11-28/arm2`
+(aprs_analysis env). H3 needs comparison tables built first with
+`w3ya_variables.py LOGDIR --tocalls ... --digi KE4MHE-10 --out arm2/variables_KE4MHE-10`
+(same for WO3T-1, K3DNA); each takes several minutes. Output `arm2/arm2.md`.
+
+- **The 1 to 2 s burst penalty is W3YA-1's alone.** OR 0.12 (0.08 to 0.16) at
+  W3YA-1 against 1.70 at KE4MHE-10 and 1.31 at WO3T-1. Collisions within 1 s
+  cost relays at W3YA-1 (0.53) and WO3T-1 (0.61), not KE4MHE-10. **The K3DNA
+  comparison is unusable**: this receiver rarely hears K3DNA's transmitter,
+  so its rates (0 to 1%) measure reception.
+- **"Messages" in the trial table are telemetry definitions**: 2,180 of 2,198
+  timestamped message trials are `PARM.`/`UNIT.`/`EQNS.`/`BITS.` frames
+  addressed to the sender, from five transmitters, 62% sent 1 to 2 s behind
+  the station's previous frame. Person-to-person messages: 7 trials. Timing
+  moves the message OR from 0.080 to 0.258; isolated definitions still 2/43
+  against positions 142/399. The "several iGates gate the same message" idea
+  is refuted.
+- **Through KE4MHE-10, positions and objects of 91 to 93 B get through 26 to
+  42%; messages of 91 B 0 of 482; everything 94 B and up about 1%.** The edge
+  for relayed `WIDE2-1` frames is between 93 and 94 B as heard (100/101 B
+  emitted). For this station on `W3YA-1` by name it is between 83 and 89 B,
+  so emitted length does not explain the difference.
+- **Other copies of the same frame within 3 s raise relay odds** (OR 1.29),
+  not lower them.
+- **The post-2026-11-23 rise holds within transmitter** (OR 1.35, 1.23 to
+  1.48) and is not this receiver: W3YA-1's beacon audio level median 19
+  before and after; decoding of W3YA-1's copy when a downstream digipeater
+  proves the relay, 92% before and 95% after.
+
+### The preamble experiment, E1 and E2 (2026-11-29)
+
+Hypothesis H1: W3YA-1 accepts a transmission only if preamble (`TXDELAY`) plus
+frame ends inside about 0.85 s. Direwolf here has **no `TXDELAY` line, so it
+runs the 300 ms default**; ranked by preamble plus frame, the 2026-11-26
+results line up if the FT5DR runs about 250 ms (unchecked).
+
+**`w3ya_matrix.py` now varies the preamble per frame** with the KISS
+`TXDELAY` command (`--txdelay 15,30,45`, 10 ms units), shuffles cells within
+each cycle (`--seed` is printed), writes a two-character preamble code into
+the frame text so the log alone scores it, and sends `TXDELAY 30` on exit,
+Ctrl-C included. Direwolf 1.7 honors the command and logs `KISS protocol set
+TXDELAY = N`; the value holds until changed or Direwolf restarts. The log line
+is not proof of the keyed time on the air; nothing here measured that.
+
+- **Score the Pi's own frames from its `[0L ...]` transmit lines.** The Pi
+  does not decode itself, so there is no direct received copy. `--score`
+  treats `[0L]` as sent.
+- **Direwolf prints `*` only after the last used address.** A W3YA-1 relay on
+  a `WIDE` path reads `W3YA-1,WIDE1*`, not `W3YA-1*`. The scorer checks for
+  the call anywhere in a used path; grepping `W3YA-1\*` misses every WIDE
+  relay.
+- **Run long sweeps on the Pi, not from the workstation.** The script was
+  copied to `~/w3ya-runs/` and run with `nohup` against `127.0.0.1:8001`.
+  Backgrounding `cd DIR && nohup ... &` over ssh puts the `cd` in the
+  background subshell too, so a following `cat` looks in the wrong directory.
+- **`~/aprs-igate` on the Pi is a symlink to `/opt/aprs-igate`**, the unit's
+  working directory. One config file, not two. Restarting needs
+  `sudo systemctl restart aprs-igate.service`, with a password.
+
+**Results, 2026-11-29. H1 is refuted.** Run logs and the Pi log are in
+`archive-2026-11-28/experiments-2026-11-29/`.
+
+E1, 120 messages on `W3YA-1` by name, 30 s apart, 11:46 to 12:47 EST, seed 1129:
+
+| Preamble | 76 B | 83 B | 89 B | 95 B | 99 B |
+|---|---|---|---|---|---|
+| 150 ms | 4/8 | 5/8 | 0/8 | 0/8 | 0/8 |
+| 300 ms | 3/8 | 2/8 | 0/8 | 0/8 | 0/8 |
+| 450 ms | 3/8 | 3/8 | 0/8 | 0/8 | 0/8 |
+
+- 89 and 95 B at 150 ms (743 to 783 ms keyed) 0/16; 76 and 83 B at 450 ms
+  (957 to 1,003 ms keyed) 6/16. **The edge is between 83 and 89 B whatever
+  the preamble.** It is a limit on the frame, in bytes or in time from the
+  frame's start; at fixed baud those cannot be told apart. **Do not
+  re-propose preamble length or total keyed time.**
+- 99 B 0/24 at every preamble. The wall above 96 B and the edge near 89 B
+  both behave as frame limits; E1 does not say whether they are one
+  mechanism.
+- The FT5DR's 4/7 at 89 B (2026-11-26) is now unexplained. Re-running the
+  handheld at 89 and 95 B is worth more than E3's delay comparison.
+
+E2, 72 status frames, 45 s apart, 12:47 to 13:42 EST, seed 1130: `W3YA-1` by
+name 4/8, 6/8, 0/8 at 76, 83, 89 B; `WIDE1-1` 0/24; `WIDE2-1` 1/24. **W3TM-10
+takes `WIDE` frames from this station within 2 to 4 s and KE4MHE-10 takes
+others, so a `WIDE` path from here almost never reaches W3YA-1** and the alias
+question (H7) cannot be tested from this location. Same day, W3YA-1 relayed
+4 of the station's 11 own `WIDE1-1` beacons and status frames; against E2's
+0/8 at 76 B that is Fisher p about 0.10.
+
+- **W3TM-10 appends `<0x0a>` to frames it relays**, so its copies do not pair
+  with the original on the information field. The scorer reports them as
+  unmatched; they are not W3YA-1's.
+- **The Pi was restored and verified at 13:42 EST:** `igate.conf` back from
+  `igate.conf.bak-kissport-2026-11-29` (md5 `d030a5cf...`, `KISS_PORT = 0`),
+  service restarted, `run/direwolf.conf` shows `KISSPORT 0`,
+  `IGTXVIA 0 WIDE1-1,WIDE2-1`, `ARATE 48000` and no `TXDELAY` line, nothing
+  listening on 8001. `~/w3ya-runs/` was removed from the Pi. The backup file
+  is left in place, beside the earlier ones.
+- **During the runs the station also sent its own beacon, status and
+  scheduled selftest**, each 6 to 9 s after a test frame and after W3YA-1's
+  relay window. Every test frame's text is unique (sequence number and run
+  marker), so no duplicate rule keyed on content could act on them.
 
 ### Traps when running a length sweep
 
