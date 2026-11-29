@@ -1257,6 +1257,34 @@ intervals are from 150 bootstrap resamples.
   before and after; decoding of W3YA-1's copy when a downstream digipeater
   proves the relay, 92% before and 95% after.
 
+### Robustness checks after review (2026-11-29)
+
+`w3ya_robustness.py LOGDIR --trials archive-2026-11-28/variables/trials.csv.gz --out archive-2026-11-28/robustness`
+(aprs_analysis env; about ten minutes, mostly the 150-resample two-level
+bootstrap). It changed two conclusions above:
+
+- **The burst and collision effects are mostly this receiver.** Among relays
+  a later digipeater proves W3YA-1 made, its own copy was decoded 2 of 29
+  times when the sending station had transmitted 1 to 3 s earlier (3,101 of
+  3,304 otherwise), and 97% / 61% / 5 of 37 with 0 / 1 / 2+ other frames in
+  the 4 s after. W3YA-1 is the weakest digipeater into this receiver, which
+  is why the "burst penalty" appeared for it and not for KE4MHE-10 or WO3T-1.
+  **Any burst or collision finding about W3YA-1 needs detection corrected
+  first.** Detection does not fall with length (99% at 93 to 96 B emitted),
+  so the length edge is not an artifact.
+- **The `WIDE1-1` edge difference does not survive transmitter-level
+  resampling**: 9.4 B, 95% interval -7.6 to 14.3 B. Odds ratios for
+  messages, the 1-2 s gap and collisions barely move with transmitter
+  clustering, but rest on 13 to 19 transmitters.
+- **Survivorship is negligible**: the 19 never-relayed transmitters add 73
+  trials and move no band by more than 0.1 point.
+- **The 97 B zero** is 14 transmitters and 9,114 distinct frames; the
+  rule-of-three bound is 0.03% per distinct frame but 21% per transmitter.
+- **The old "142 of 143" detection figure came from a one-off probe** that
+  no committed script reproduces. Use 5,908 of 6,529 (90.5%).
+- **Held-out check planned**: rerun the strong findings on logs from after
+  2026-11-29 once a few weeks have accumulated.
+
 ### The preamble experiment, E1 and E2 (2026-11-29)
 
 Hypothesis H1: W3YA-1 accepts a transmission only if preamble (`TXDELAY`) plus
