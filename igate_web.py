@@ -5,7 +5,8 @@ Serves one page showing live packet flow and the resolved whitelist. Python
 standard library only — no Flask, no pip, nothing to install on a 512 MB Pi.
 
 Deliberately read-only. There is no POST handler and no code path that writes
-igate.conf, restarts the service, or reads the raw Direwolf log. The whitelist is
+igate.conf, restarts the service, or serves the raw Direwolf log (GatedToday
+reads its `[0L]` lines and emits only callsigns and counts). The whitelist is
 the only thing between APRS-IS and the transmitter, so editing it stays on SSH
 where there is authentication; see README.md.
 
@@ -26,6 +27,7 @@ Two design points worth keeping:
                     for testing
 """
 
+import gzip
 import json
 import os
 import queue
@@ -89,9 +91,10 @@ STALL_SECONDS = int(os.environ.get("IGATE_STALL_SECONDS", "600"))
 # quietly drifting from the first.
 try:
     sys.path.insert(0, HERE)
-    from igate_counts import LABEL_METRIC
+    from igate_counts import LABEL_METRIC, parse_stamp
 except Exception:                                    # pragma: no cover
     LABEL_METRIC = {}
+    parse_stamp = None
 
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # "17:23:49  RF RX      AA3BR>SYRV6V,...:`h@dl#GYY"
@@ -1075,6 +1078,175 @@ class TodayTraffic:
                 "age_s": max(0, int(time.time() - st.st_mtime))}
 
 
+class GatedToday:
+    """Who was sent what from APRS-IS to RF: addressee, source, count.
+
+    Today and yesterday, both UTC days. Yesterday is kept because the UTC day
+    turns over at 19:00 local in winter, and a table that empties every
+    evening hides exactly the traffic its reader is asking about.
+
+    Counted by exactly the rule `igate_counts` uses for `day_gated_down` -- a
+    `[0L]` line whose body is `MYCALL>...:}`, a third-party frame this station
+    put on the air -- so the table's total and the per-day column agree. The
+    addressee is read out of the inner frame: the 9-character field of an
+    APRS message, or blank for a gated frame that is not a message.
+
+    **This reads the console log, which the module docstring says the page
+    does not serve.** It still does not: only `[0L]` lines are looked at, and
+    only callsigns, a count and a time leave this class. The passcode line
+    never matches `[0L]`.
+
+    Incremental like TodayTraffic. On start, and whenever the live log's inode
+    changes or it shrinks, the rotated generations are read once as well,
+    because rotation happens mid-day and today's earlier frames are then in
+    `.1` or `.1.gz`. Only `[0L` lines carrying `:}` are parsed, so that one
+    pass over a few MB of decompressed log is a substring test per line.
+    """
+
+    TTL = 20.0
+    MAX_FRAGMENT = 64 * 1024
+    ROTATED = (".2.gz", ".1.gz", ".1")      # oldest first
+
+    def __init__(self, log_path, mycall_fn):
+        self.log_path = log_path
+        self._mycall = mycall_fn
+        self.lock = threading.Lock()
+        self.at = 0.0
+        self.cache = {}
+        self.day = None
+        self.inode = None
+        self.offset = 0
+        self.frag = ""
+        self.pairs = {}
+        self.seen = set()
+        self._wanted = ()
+
+    def _reset(self, day):
+        self.day = day
+        self.inode = None
+        self.offset = 0
+        self.frag = ""
+        self.pairs = {}               # day -> {(to, from): [count, last]}
+        # Rotated and live files can overlap by a line or two around a
+        # rotation; a frame is counted once per (stamp, body).
+        self.seen = set()
+
+    def get(self):
+        with self.lock:
+            if time.time() - self.at < self.TTL and self.cache:
+                return self.cache
+            try:
+                self.cache = self._collect()
+            except Exception as exc:
+                _log(f"gated-to-RF table unavailable: {exc!r}")
+                self.cache = {"error": "unavailable"}
+            self.at = time.time()
+            return self.cache
+
+    @staticmethod
+    def parse(line, mycall):
+        """(utc_datetime, to, from) for a gated-down line, else None."""
+        if not line.startswith("[0L") or ":}" not in line:
+            return None
+        m = re.match(r"^\[0L(?:\s+([^\]]+))?\]\s*(.*)$", line)
+        if not m:
+            return None
+        body = m.group(2)
+        if not body.startswith(mycall + ">"):
+            return None
+        head, sep, inner = body.partition(":}")
+        if not sep or ":" in head:
+            return None                       # the `}` must open the info field
+        when = (parse_stamp(m.group(1))
+                if parse_stamp and m.group(1) else None)
+        src, gt, rest = inner.partition(">")
+        if not gt:
+            return None
+        _path, colon, info = rest.partition(":")
+        to = ""
+        if colon and info.startswith(":") and len(info) >= 11 and info[10] == ":":
+            to = info[1:10].strip()
+        return when, to, src.strip()
+
+    def _feed(self, lines, mycall):
+        for line in lines:
+            got = self.parse(line, mycall)
+            if not got:
+                continue
+            when, to, src = got
+            if when is None:
+                continue
+            wday = when.strftime("%Y-%m-%d")
+            if wday not in self._wanted:
+                continue
+            sig = (when, line)
+            if sig in self.seen:
+                continue
+            self.seen.add(sig)
+            row = self.pairs.setdefault(wday, {}).setdefault((to, src), [0, None])
+            row[0] += 1
+            if row[1] is None or when > row[1]:
+                row[1] = when
+
+    def _read_rotated(self, mycall):
+        for suffix in self.ROTATED:
+            path = self.log_path + suffix
+            if not os.path.exists(path):
+                continue
+            opener = gzip.open if suffix.endswith(".gz") else open
+            try:
+                with opener(path, "rt", encoding="utf-8", errors="replace") as fh:
+                    self._feed(fh, mycall)
+            except OSError:
+                continue
+
+    def _collect(self):
+        now = time.time()
+        day = time.strftime("%Y-%m-%d", time.gmtime(now))
+        yday = time.strftime("%Y-%m-%d", time.gmtime(now - 86400))
+        self._wanted = (day, yday)
+        mycall = self._mycall()
+        if day != self.day and self.day is not None:
+            # Rolled over: the old today is the new yesterday and is already
+            # counted; drop anything older. No rescan needed.
+            self.pairs = {d: v for d, v in self.pairs.items() if d in self._wanted}
+            self.seen = {sg for sg in self.seen
+                         if sg[0].strftime("%Y-%m-%d") in self._wanted}
+            self.day = day
+        try:
+            st = os.stat(self.log_path)
+        except OSError:
+            st = None
+        if (self.day is None or st is None or self.inode is None
+                or st.st_ino != self.inode or st.st_size < self.offset):
+            self._reset(day)
+            self._read_rotated(mycall)
+            if st is not None:
+                self.inode = st.st_ino
+        if st is not None and st.st_size > self.offset:
+            with open(self.log_path, "rb") as fh:
+                fh.seek(self.offset)
+                chunk = fh.read(st.st_size - self.offset)
+            self.offset += len(chunk)
+            text = self.frag + chunk.decode("utf-8", "replace")
+            lines = text.split("\n")
+            self.frag = lines.pop()
+            if len(self.frag) > self.MAX_FRAGMENT:
+                self.frag = ""
+            self._feed(lines, mycall)
+
+        def table(d):
+            rows = [{"to": to, "from": src, "packets": n,
+                     "last": last.strftime("%H:%M:%SZ") if last else ""}
+                    for (to, src), (n, last) in self.pairs.get(d, {}).items()]
+            rows.sort(key=lambda r: (r["to"] == "", r["to"], -r["packets"],
+                                     r["from"]))
+            return {"day": d, "total": sum(r["packets"] for r in rows),
+                    "rows": rows}
+
+        return {"present": st is not None, "days": [table(day), table(yday)]}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "igate-web"
     protocol_version = "HTTP/1.1"
@@ -1148,6 +1320,10 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             payload["today"] = None
         try:
+            payload["gated"] = GATED.get()
+        except Exception:
+            payload["gated"] = None
+        try:
             payload["live"] = STREAM.counts()
         except Exception:
             payload["live"] = None
@@ -1220,7 +1396,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global STREAM, SETTINGS, LOGGING, TODAY
+    global STREAM, SETTINGS, LOGGING, TODAY, GATED
     script_dir = HERE
     cmd = os.environ.get("IGATE_MONITOR_CMD")
     cmd = shlex.split(cmd) if cmd else [
@@ -1260,6 +1436,7 @@ def main():
     # in exactly one place and the two panels cannot disagree about which file
     # today's traffic is in.
     TODAY = TodayTraffic(script_dir, LOGGING.log_dir, LOGGING.mycall)
+    GATED = GatedToday(LOG_FILE, LOGGING.mycall)
 
     liveness_cmd = os.environ.get("IGATE_LIVENESS_CMD")
     if liveness_cmd:

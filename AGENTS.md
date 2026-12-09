@@ -585,9 +585,23 @@ KF0JZM-7 22, W3AKU-7 16, the rest in single figures.
   it throws away everything heard direct that happened to request `WIDE1-1`.
 
 **394 beacons over 8.2 days is 48 a day**, which was the 30-minute interval
-exactly, so the window has no outage in it. **`BEACON_EVERY` became `120:00` on
-2026-11-07**, so the same check against a later window expects **12 a day**, not
-48. A November capture showing ~12 a day is healthy, not an outage.
+exactly, so the window has no outage in it. **The interval has had three values,
+per `git log -S BEACON_EVERY -- igate.conf`**, and the expected count depends on
+which one a window falls in:
+
+| On the air | `BEACON_EVERY` | Position beacons a day |
+|---|---|---|
+| through 2026-11-14 | `30:00` | 48 |
+| 2026-11-14 to 2026-11-21 00:15 UTC | `2:00:00`, read as 2 minutes (see below) | 720 |
+| from 2026-11-21 00:15 UTC | `120:00` | 12 |
+
+A capture after 2026-11-21 showing ~12 a day is healthy, not an outage.
+Anything that scales with packet count, aprs.fi's "heard directly" counts
+included, moves with these rates. aprs.fi credits only the first copy to
+reach APRS-IS, so compare a digipeater's count to W3SWL-2's (which hears this
+station directly and usually wins), never to its own earlier total. Done that
+way, KE4MHE-10's share was ~2.5% in November and ~1.2% in December 2026, and
+its 115-to-1 drop in raw count is the rate change, not the path.
 
 ### An absolute path in igate.conf is readable by the station and invisible to its monitor
 
@@ -730,9 +744,9 @@ The status beacon is 240 s apart, 351 a day against an intended 6.
 `205f646` (2026-11-14) changed `igate.conf` from `BEACON_EVERY = 30:00` to
 `BEACON_EVERY = 2:00:00`, which looks like a tidy-up and is not. Direwolf
 renders it into `PBEACON ... every=2:00:00` and reads it as 2 minutes; `30:00`
-meant 30 minutes and `120:00` means 120 minutes. This file's own entry for
-2026-11-07 says the value *became* `120:00`, which is the correct spelling and
-is not what is in `igate.conf`. `STATUS_EVERY = 4:00:00` has the same fault.
+meant 30 minutes and `120:00` means 120 minutes. The interval table under the
+beacon-count check above gives the full history. `STATUS_EVERY = 4:00:00` has
+the same fault.
 
 **Confirmed from outside the station on 2026-11-20.** aprs.fi reported
 roughly **45 packets an hour**, which is 30 position plus 15 status exactly.

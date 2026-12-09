@@ -357,6 +357,66 @@ def main():
               comma["stations"] == 2, comma)
 
         # ---------------------------------------------------------------
+        print("\ngated to RF: addressee, source, count, matching day_gated_down")
+        g_run = os.path.join(work, "gated", "run")
+        os.makedirs(g_run, exist_ok=True)
+        glog = os.path.join(g_run, "direwolf.log")
+        day = time.strftime("%Y-%m-%d", time.gmtime())
+        yday = time.strftime("%Y-%m-%d", time.gmtime(time.time() - 86400))
+        hop = "KD3CCO-10>APDW17,WIDE1-1,WIDE2-1:}"
+
+        def tx(d, hms, inner):
+            return f"[0L {d}T{hms}+0000] {hop}{inner}\n"
+
+        import gzip as _gz
+        with _gz.open(glog + ".1.gz", "wt") as fh:
+            fh.write(tx(yday, "23:59:00", "JOKE>APZ100,TCPIP,KD3CCO-10*::W3TM-7   :old{1"))
+            fh.write(tx(day, "00:10:00", "JOKE>APZ100,TCPIP,KD3CCO-10*::W3TM-7   :hi{2"))
+        with open(glog, "w") as fh:
+            fh.write("[ig] login KD3CCO-10 pass 12345\n")
+            fh.write(tx(day, "01:00:00", "JOKE>APZ100,TCPIP,KD3CCO-10*::W3TM-7   :ack3"))
+            fh.write(tx(day, "02:00:00", "W3TM-7>APSTKI,TCPIP,KD3CCO-10*::KD3CCO   :hi{02}"))
+            fh.write(tx(day, "03:00:00", "N8GD-1>APRS,TCPIP,KD3CCO-10*:!4000.00N/08000.00W-"))
+            fh.write(f"[0L {day}T04:00:00+0000] KD3CCO-10>APDW17,WIDE1-1:!4000.00N/08000.00W-\n")
+            fh.write(f"[0.3 {day}T04:00:01+0000] W3YA-1>APRS,WIDE2*:}}X>Y::W3TM-7   :no\n")
+        gt = igate_web.GatedToday(glog, lambda: "KD3CCO-10")
+        g1 = gt.get()["days"][0]
+        rows = {(r["to"], r["from"]): r["packets"] for r in g1["rows"]}
+        check("yesterday's frame in the rotated log is not today's",
+              rows.get(("W3TM-7", "JOKE")) == 2, rows)
+        g1y = gt.get()["days"][1]
+        check("it is yesterday's, in its own table",
+              g1y["day"] == yday and g1y["total"] == 1, g1y)
+        check("the addressee comes from the message field, padding stripped",
+              rows.get(("KD3CCO", "W3TM-7")) == 1, rows)
+        check("a gated non-message has a blank addressee",
+              rows.get(("", "N8GD-1")) == 1, rows)
+        check("own beacons and received third-party frames are not counted",
+              g1["total"] == 4, g1)
+        check("nothing from the login line reaches the output",
+              "12345" not in json.dumps(gt.get()), "")
+        with open(glog, "a") as fh:
+            fh.write(tx(day, "05:00:00", "W3TM-7>APSTKI,TCPIP,KD3CCO-10*::KD3CCO   :again{03}"))
+        gt.at = 0.0
+        g2 = gt.get()["days"][0]
+        check("an appended frame is read incrementally",
+              g2["total"] == 5 and gt.offset == os.path.getsize(glog), g2)
+        check("and the last time follows it",
+              [r["last"] for r in g2["rows"] if r["from"] == "W3TM-7"] == ["05:00:00Z"],
+              g2["rows"])
+
+        # Roll the clock forward a day: today becomes yesterday, no rescan.
+        real_time = igate_web.time.time
+        igate_web.time.time = lambda: real_time() + 86400
+        try:
+            gt.at = 0.0
+            g3 = gt.get()
+        finally:
+            igate_web.time.time = real_time
+        check("at the UTC rollover today's table moves to yesterday",
+              g3["days"][1]["total"] == 5 and g3["days"][0]["total"] == 0, g3)
+
+        # ---------------------------------------------------------------
         print("\nthe live counters do not double-count a pipeline restart")
         stream = igate_web.MonitorStream.__new__(igate_web.MonitorStream)
         stream.history = []

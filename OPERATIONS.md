@@ -73,6 +73,8 @@ What to exclude, and why, before comparing anything to anything.
 | through 2026-11-28 17:42 UTC | Gated traffic on `TX_VIA = WIDE1-1,WIDE2-2` (three hops) | Every W3YA-1 control rate, gated-repeat figure and `w3ya_matrix.py` baseline was measured here. Two hops from 12:42 EST, so TX-side reach on MESSAGES is not comparable across that edge. Beacons are unaffected: `BEACON_VIA` never moved |
 | through 2026-11-28 17:45 UTC | Direwolf at its default `ARATE` 44100 | 36.75 samples/symbol at 1200 baud. 48000 from 12:45 EST. The 2026-11-26 sweep found no difference at 89 and 95 B, but that was measured on three hops, so it does not carry across the row above |
 | **2026-11-29 16:43 – 18:42 UTC** | **KISS port 8001 open; E1 and E2 test sweeps (192 frames on `W3YA-1`, `WIDE1-1`, `WIDE2-1`); preamble varied 150 to 450 ms during E1** | Exclude from any channel-load, beacon or gated-traffic figure. Two momentary restarts, 16:43 and 18:42 UTC. Own beacons in the E1 window went out at whatever `TXDELAY` was last set |
+| 2026-11-06 ~18:00 UTC – 2026-12-09 02:24 UTC | **Receive audio gain about 19% lower**, radio volume knob most likely bumped while the radio was moved to test the redeployed antenna | Every station's Dire Wolf audio level dropped to ~81% of its old value on 11-06 (WO3T-1 47 to 38, KE4MHE-10 43 to 35, W3YA-1 24 to 20). Audio level is deviation times receive gain on FM, not signal strength, so compare levels only within one gain window. Packet counts are unaffected |
+| 2026-12-09 02:24 UTC onward | Volume knob turned up by the operator | WO3T-1 38 to 51, W3YA-1 20 to 26, about x1.33, no clipping. Current receive gain |
 
 **That planned outage happened on 2026-11-13 and it was 52 minutes, as
 predicted here.** Radio off 12:31 EST, back on 13:23 EST. **The whole cycle fits
@@ -208,6 +210,39 @@ ability wanted on the day a storm is forecast.
 ---
 
 ## The log
+
+### 2026-12-08 — heard-packet drop traced to KE4MHE-10; gated-to-RF table deployed
+
+- Heard packets per UTC day fell from ~7,700 (12-05, 12-06) to 5,876 (12-07)
+  and 3,079 (12-08). The entire drop is frames heard via KE4MHE-10, about
+  4,000 a day, which stopped abruptly at 16:36 UTC on 12-07 (last own beacon
+  16:24:59Z) after a steady ~140 an hour. WO3T-1 and W3YA-1 counts and audio
+  levels are unchanged, so the receiver is fine. **Corrected the same
+  evening:** KE4MHE-10 is still on the air (aprs.fi, 01:48 UTC 12-09, heard
+  direct by KB3AWQ-10, 13.6 V), so the path from it to this station failed.
+  KE4MHE-9 ("Mobile Fill in Digi") first appeared at 16:38:12 UTC 12-07. Full
+  analysis in the blog draft `aprs-quiet-digipeater-2026-12`.
+- 23 gated down on 12-08 UTC: 6 own four-hourly selftests (KD3CCO-1 to
+  KD3CCO-7) and 17 from 22:24 to 22:38 UTC: JOKE to W3TM-7 (5),
+  ANSRVR to W3TM-7 (9, an ANSRVR NITTANYARC group session), W3TM-7 to
+  KD3CCO (3, the same message retried).
+- 20:28 and 20:31 EST: `igate_web.py`, `web/index.html` and
+  `test_web_logging.py` rsynced; `igate-web` restarted by `kill -9` of its
+  main PID (`Restart=on-failure`; sudo needs the password). New `GatedToday`
+  class and traffic-panel table: gated to RF by addressee and source, today
+  and yesterday UTC, from `[0L]` third-party lines in the console log by the
+  same rule as `day_gated_down`. Verified 23 for 12-08 via `/api/status`.
+- Later that evening: `igate-web` restarted cleanly with `sudo systemctl restart`
+  (PID 9454, NRestarts 0) once the password was supplied.
+- **Receive gain found low since 11-06 and restored.** Dire Wolf audio level
+  for every station fell to ~81% of its old value on 11-06, a uniform drop,
+  which is a gain change and not the antenna: on FM, level is transmitter
+  deviation times receive gain. Most likely the radio's volume knob was bumped
+  while the radio was moved to test the redeployed antenna. 21:24 EST
+  (02:24 UTC 12-09): knob turned up. WO3T-1 direct copies 38 (n = 176 that
+  evening) to 51-52, W3YA-1 20 to 26, no clipping warnings. WO3T-1 read 47
+  before 11-06, so this is the old setting or slightly above. Logged as two
+  rows in the windows table.
 
 ### 2026-11-29 — preamble and path sweeps against W3YA-1; config restored
 

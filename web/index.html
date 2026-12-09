@@ -192,6 +192,7 @@
   <div class="live" id="live"></div>
   <div class="tiles" id="tiles"></div>
   <div class="caveat" id="trafficnote"></div>
+  <div class="tsv" id="gatedrf"></div>
   <div class="tsv" id="daily"></div>
 </details>
 
@@ -303,6 +304,11 @@
       renderTraffic(s);
     } catch (e) {
       headline("trafficchip", "· unavailable");
+    }
+    try {
+      renderGated(s.gated, s.filter);
+    } catch (e) {
+      document.getElementById("gatedrf").textContent = "";
     }
     renderLogging(s.logging, s.today);
 
@@ -800,6 +806,65 @@
       table.appendChild(tr);
     });
     dailyEl.appendChild(table);
+  }
+
+  // Gated to RF today and yesterday, one row per addressee and source. Same
+  // rule and same UTC days as the "down" column below, so the two totals agree. An addressee
+  // the whitelist does not cover is marked: the filter matches source OR
+  // addressee, so a stranger reaching a whitelisted call is expected, but a
+  // row whose addressee is off-list was let through by its source.
+  function renderGated(G, filter) {
+    var el = document.getElementById("gatedrf");
+    el.textContent = "";
+    if (!G || G.error || !G.present) { return; }
+    var pats = [];
+    var fm = /g\/(\S+)/.exec(filter || "");
+    if (fm) {
+      fm[1].split("/").forEach(function (p) {
+        if (!p) { return; }
+        pats.push(new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+                                    .replace(/\*/g, ".*") + "$", "i"));
+      });
+    }
+    function listed(call) {
+      return pats.some(function (re) { return re.test(call); });
+    }
+    (G.days || []).forEach(function (D, k) {
+      // Today always, so a quiet day reads as zero; yesterday only if it
+      // carried anything.
+      if (k > 0 && !D.total) { return; }
+      var cap = document.createElement("div");
+      cap.className = "caveat";
+      cap.textContent = "Gated to RF " + D.day + " UTC" + (k ? "" : " (today)")
+                      + ": " + num(D.total) + " packet" + (D.total === 1 ? "" : "s")
+                      + (D.rows.length ? ", by addressee" : "");
+      el.appendChild(cap);
+      if (!D.rows.length) { return; }
+      var table = document.createElement("table");
+      var head = document.createElement("tr");
+      ["to", "from", "packets", "last (UTC)"].forEach(function (h) {
+        var th = document.createElement("th");
+        th.textContent = h;
+        head.appendChild(th);
+      });
+      table.appendChild(head);
+      D.rows.forEach(function (r) {
+        var tr = document.createElement("tr");
+        var cells = [r.to || "(not a message)", r.from, num(r.packets), r.last];
+        cells.forEach(function (v, i) {
+          var td = document.createElement("td");
+          td.textContent = v;
+          if (i < 2) { td.style.textAlign = "left"; }
+          if (i === 0 && r.to && pats.length && !listed(r.to)) {
+            td.className = "gap";
+            td.title = "addressee not on the whitelist";
+          }
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+      el.appendChild(table);
+    });
   }
 
   function kv(grid, label, value, cls) {
