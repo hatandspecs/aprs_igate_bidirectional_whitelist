@@ -416,6 +416,42 @@ def main():
         check("at the UTC rollover today's table moves to yesterday",
               g3["days"][1]["total"] == 5 and g3["days"][0]["total"] == 0, g3)
 
+        # A reboot empties run/ (a tmpfs). The frames survive only in the
+        # archiver's chunks on the SD card, and the table must read them.
+        print("\ngated to RF after a reboot: read from the archived chunks")
+        b_root = os.path.join(work, "gated_reboot")
+        b_run = os.path.join(b_root, "run")
+        b_frames = os.path.join(b_root, "archive", "frames")
+        os.makedirs(b_run, exist_ok=True)
+        os.makedirs(b_frames, exist_ok=True)
+        blog = os.path.join(b_run, "direwolf.log")
+        with open(blog, "w") as fh:          # fresh after boot: no gated lines
+            fh.write("Dire Wolf version 1.7\n")
+        chunk = os.path.join(b_frames, "frames-%s-aaaaaaaaaa.log.gz" % yday)
+        with _gz.open(chunk, "wt") as fh:
+            fh.write(tx(yday, "10:00:00", "KD3CCO-1>APZ100,TCPIP,KD3CCO-10*::KD3CCO-7 :st{1"))
+            fh.write(tx(day, "00:30:00", "KD3CCO-1>APZ100,TCPIP,KD3CCO-10*::KD3CCO-7 :st{2"))
+        old_chunk = os.path.join(b_frames, "frames-old-bbbbbbbbbb.log.gz")
+        with _gz.open(old_chunk, "wt") as fh:
+            fh.write(tx(day, "00:40:00", "OLD>APZ100,TCPIP,KD3CCO-10*::KD3CCO-7 :x{3"))
+        three_days = time.time() - 3 * 86400
+        os.utime(old_chunk, (three_days, three_days))
+        # The same chunk still in run/ as .1.gz must not double the count.
+        import shutil as _sh
+        _sh.copy(chunk, blog + ".1.gz")
+        gb = igate_web.GatedToday(blog, lambda: "KD3CCO-10", lambda: b_frames)
+        rb = gb.get()
+        check("today's archived frame is in today's table",
+              rb["days"][0]["total"] == 1, rb)
+        check("yesterday's archived frame is in yesterday's table",
+              rb["days"][1]["total"] == 1, rb)
+        check("an archived chunk older than yesterday is not opened",
+              not any(r["from"] == "OLD" for d in rb["days"] for r in d["rows"]), rb)
+        gn = igate_web.GatedToday(blog, lambda: "KD3CCO-10",
+                                  lambda: os.path.join(b_root, "missing"))
+        check("a missing archive directory is not an error",
+              "error" not in gn.get(), gn.get())
+
         # ---------------------------------------------------------------
         print("\nthe live counters do not double-count a pipeline restart")
         stream = igate_web.MonitorStream.__new__(igate_web.MonitorStream)

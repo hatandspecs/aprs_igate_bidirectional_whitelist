@@ -7,6 +7,7 @@
 # statsmodels: GLMs, cluster-robust Wald tests, conditional logit, GAMs.
 # pymc + bambi: mixed-effects logistic regression with crossed random effects
 #   (transmitter x frame content), which statsmodels can only approximate.
+# folium: the interactive maps from returning_digis_maps.py.
 # scikit-learn + shap: gradient boosting as an exploratory check for
 #   interactions the regressions did not specify.
 name: aprs_analysis
@@ -20,6 +21,7 @@ dependencies:
   - statsmodels
   - patsy
   - matplotlib
+  - folium
   - scikit-learn
   - pymc
   - bambi

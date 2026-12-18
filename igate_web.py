@@ -27,6 +27,7 @@ Two design points worth keeping:
                     for testing
 """
 
+import calendar
 import gzip
 import json
 import os
@@ -1101,15 +1102,29 @@ class GatedToday:
     because rotation happens mid-day and today's earlier frames are then in
     `.1` or `.1.gz`. Only `[0L` lines carrying `:}` are parsed, so that one
     pass over a few MB of decompressed log is a substring test per line.
+
+    **The archived chunks are read too, because `run/` is a tmpfs.** A reboot
+    empties the live log and every rotated generation, and until 2026-12-17
+    the table then showed nothing for today or yesterday, though
+    igate-archive.sh had copied those frames to `ARCHIVE_DIR/frames` on the
+    SD card. A chunk is read only if its mtime is after the start of
+    yesterday (UTC): the archiver copies a rotation after it is complete, so a
+    chunk holding any frame from yesterday or today was written after
+    yesterday began, and older chunks are skipped without being opened. A
+    chunk still present in `run/` is the same bytes as its archived copy;
+    `seen` counts each frame once. Frames logged after the last archive run
+    and before a reboot exist nowhere and stay missing.
     """
 
     TTL = 20.0
     MAX_FRAGMENT = 64 * 1024
     ROTATED = (".2.gz", ".1.gz", ".1")      # oldest first
+    MAX_ARCHIVED = 6                         # chunks read, newest first
 
-    def __init__(self, log_path, mycall_fn):
+    def __init__(self, log_path, mycall_fn, frames_dir_fn=None):
         self.log_path = log_path
         self._mycall = mycall_fn
+        self._frames_dir = frames_dir_fn
         self.lock = threading.Lock()
         self.at = 0.0
         self.cache = {}
@@ -1188,6 +1203,35 @@ class GatedToday:
             if row[1] is None or when > row[1]:
                 row[1] = when
 
+    def _read_archived(self, mycall, since):
+        """Archived chunks written at or after `since` (epoch seconds)."""
+        if self._frames_dir is None:
+            return
+        try:
+            frames_dir = self._frames_dir()
+            with os.scandir(frames_dir) as it:
+                found = []
+                for entry in it:
+                    if not (entry.name.startswith("frames-")
+                            and entry.name.endswith(".log.gz")):
+                        continue
+                    try:
+                        mtime = entry.stat().st_mtime
+                    except OSError:
+                        continue
+                    if mtime >= since:
+                        found.append((mtime, entry.path))
+        except OSError:
+            return
+        found.sort()
+        for _mtime, path in found[-self.MAX_ARCHIVED:]:
+            try:
+                with gzip.open(path, "rt", encoding="utf-8",
+                               errors="replace") as fh:
+                    self._feed(fh, mycall)
+            except (OSError, EOFError):
+                continue
+
     def _read_rotated(self, mycall):
         for suffix in self.ROTATED:
             path = self.log_path + suffix
@@ -1220,6 +1264,8 @@ class GatedToday:
         if (self.day is None or st is None or self.inode is None
                 or st.st_ino != self.inode or st.st_size < self.offset):
             self._reset(day)
+            ystart = calendar.timegm(time.strptime(yday, "%Y-%m-%d"))
+            self._read_archived(mycall, ystart)
             self._read_rotated(mycall)
             if st is not None:
                 self.inode = st.st_ino
@@ -1436,7 +1482,9 @@ def main():
     # in exactly one place and the two panels cannot disagree about which file
     # today's traffic is in.
     TODAY = TodayTraffic(script_dir, LOGGING.log_dir, LOGGING.mycall)
-    GATED = GatedToday(LOG_FILE, LOGGING.mycall)
+    GATED = GatedToday(LOG_FILE, LOGGING.mycall,
+                       lambda: os.path.join(LOGGING._resolve("ARCHIVE_DIR", "archive"),
+                                            "frames"))
 
     liveness_cmd = os.environ.get("IGATE_LIVENESS_CMD")
     if liveness_cmd:

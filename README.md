@@ -108,11 +108,14 @@ the same DS3231 and adds a clean shutdown on mains loss with an unattended boot
 on mains return. It needs one line of `config.txt` to cut power at the end of
 the shutdown — `dtoverlay=gpio-poweroff,gpiopin=18,timeout_ms=60000` — because
 the board arms while GPIO18 is held low and cuts shortly after the pin goes
-high, and only the kernel can assert a pin that late in a shutdown. Set
-`PI_UPS = yes` and follow "The UPS HAT" in `PI-SETUP.md`, which has the checks
+high, and only the kernel can assert a pin that late in a shutdown. The
+default `PI_UPS = auto` writes that line and enables the monitor on every
+card, so the same card runs on a Pi with or without the HAT: the monitor acts
+only while it sees the HAT's heartbeat, and `igate-hardware.service` logs at
+boot which Pi it is on. Follow "The UPS HAT" in `PI-SETUP.md` for the checks
 that confirm it before you pull the plug. Without that overlay the Pi halts
-with its rail still up and stays dark until somebody intervenes, so do not
-enable the service without it.
+with its rail still up and stays dark until somebody intervenes, which is why
+the build writes the overlay and the service together or not at all.
 
 **A UPS cannot keep the station on the air anyway.** A cell that size runs a Pi
 for half an hour and cannot touch a mobile radio, which is where nearly all the
@@ -1265,6 +1268,14 @@ actually measured.
   drawn as a hairline stub at the baseline, and counted in the tile's "6 of 7
   days measured". Drawn to scale a reboot would read as a quiet day, which is
   the most misleading thing this panel could do.
+
+**A gated-to-RF table** lists what was sent from APRS-IS onto the air today
+and yesterday (UTC), by addressee and source, with a count and the last time
+each was sent. It is built from the console log in `run/`, and since
+2026-12-17 also from the archived chunks in `ARCHIVE_DIR/frames`, so it comes
+back after a reboot. Anything gated between the last archive run and the
+reboot is missing from it, for the same reason the tiles mark that day
+partial.
 
 **A per-day table** of the columns that are exact for the day they sit beside.
 A day in the window with no summary row at all is printed with its date and

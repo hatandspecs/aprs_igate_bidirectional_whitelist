@@ -120,6 +120,13 @@ validate() {
   note "variant      Raspberry Pi OS Lite (${CFG[PI_IMAGE_VARIANT]})"
   note "wifi         ${count} network(s), country ${CFG[PI_WIFI_COUNTRY]}"
   note "autostart    ${CFG[PI_AUTOSTART]:-yes}"
+  local ups="${CFG[PI_UPS]:-auto}"
+  [[ "$ups" =~ ^(auto|yes|no)$ ]] || die "PI_UPS must be auto, yes or no, not '${ups}'"
+  case "$ups" in
+    auto) note "ups hat      auto: detected at boot; overlay and monitor on every card (idle without a HAT)" ;;
+    yes)  note "ups hat      yes: as auto, and a HAT not detected at boot is logged as a warning" ;;
+    no)   note "ups hat      no: monitor not enabled, no gpio-poweroff overlay" ;;
+  esac
   if [[ -n "$radio" ]]; then
     note "radio        ${radio} (PI_RADIO in pi.conf)"
   else
@@ -1019,6 +1026,101 @@ RestartSec=5
 WantedBy=multi-user.target
 EOF
       ;;
+    detect)
+      # Copied from aprs-pi-digipeter's digi-hardware detection. Keep in step.
+      cat <<'DETEOF'
+#!/bin/bash
+# Detect the UPS HAT and log what is fitted. Reports only: it never starts or
+# stops igate-ups.service.
+#
+#   ups-detect.sh MODE     MODE is PI_UPS as built: auto, yes or no
+#
+# Two independent signals, either enough:
+#   heartbeat  the HAT toggles GPIO27 about every 0.5 s while it is alive
+#   clock      its DS3231 answers at I2C 0x68 and the kernel made /dev/rtc0
+#
+# Why it does not switch the monitor off on a negative: the monitor is itself
+# the detector. It acts on GPIO17 only while it sees the GPIO27 heartbeat, so
+# on a bare Pi it watches and does nothing. A missed sample here must not take
+# a real HAT's clean shutdown away.
+set -uo pipefail
+MODE="${1:-auto}"
+R="${UPS_DETECT_ROOT:-}"          # a fake /sys and /dev, for tests
+log() { echo "ups-detect: $*"; }
+
+gpio_base() {  # the same lookup as ups-shutdown.sh
+  local d
+  for d in "${R}"/sys/class/gpio/gpiochip*; do
+    [[ -r "$d/label" && -r "$d/base" ]] || continue
+    case "$(cat "$d/label")" in pinctrl-*) cat "$d/base"; return 0 ;; esac
+  done
+  for d in "${R}"/sys/class/gpio/gpiochip*; do
+    [[ -r "$d/ngpio" && -r "$d/base" && "$(cat "$d/ngpio")" == 54 ]] && { cat "$d/base"; return 0; }
+  done
+  return 1
+}
+
+# Exports GPIO27 as an input if nobody has (ups-shutdown.sh tolerates an
+# existing export), then looks for a change over 2 s.
+heartbeat() {
+  local base pin val first v i
+  base="$(gpio_base)" || { echo unknown; return; }
+  pin=$(( base + 27 ))
+  val="${R}/sys/class/gpio/gpio${pin}/value"
+  if [[ ! -e "$val" ]]; then
+    echo "$pin" > "${R}/sys/class/gpio/export" 2>/dev/null || { echo unknown; return; }
+    for i in 1 2 3 4 5 6 7 8 9 10; do [[ -e "$val" ]] && break; sleep 0.2; done
+  fi
+  read -r first < "$val" 2>/dev/null || { echo unknown; return; }
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 0.2
+    read -r v < "$val" 2>/dev/null || continue
+    [[ "$v" != "$first" ]] && { echo yes; return; }
+  done
+  echo no
+}
+
+hb="$(heartbeat)"; rtc=no
+[[ -e "${R}/dev/rtc0" ]] && rtc=yes
+if [[ "$hb" == yes || "$rtc" == yes ]]; then
+  why=""
+  [[ "$hb" == yes ]] && why="heartbeat on GPIO27"
+  [[ "$rtc" == yes ]] && why="${why:+$why, }DS3231 at /dev/rtc0"
+  log "UPS HAT detected (${why})"
+  [[ "$hb" != yes ]] && log "WARNING: no heartbeat on GPIO27 (${hb}), so the monitor cannot act on a mains loss"
+  case "$MODE" in
+    no) log "WARNING: PI_UPS = no, so igate-ups is not enabled and a mains loss will not shut down cleanly" ;;
+    *)  log "PI_UPS = ${MODE}: igate-ups acts on a mains loss" ;;
+  esac
+else
+  log "no UPS HAT detected (no heartbeat on GPIO27$([[ $hb == unknown ]] && echo " -- could not read it"), no /dev/rtc0): bare Pi"
+  case "$MODE" in
+    yes)  log "WARNING: PI_UPS = yes but no HAT detected. The monitor runs and acts only if the heartbeat appears." ;;
+    auto) log "PI_UPS = auto: igate-ups runs idle and acts only if a HAT heartbeat appears" ;;
+  esac
+fi
+exit 0
+DETEOF
+      ;;
+    detect-service)
+      # The third argument is PI_UPS here, not seconds.
+      cat <<UNITEOF
+[Unit]
+Description=Detect the UPS HAT and log what is fitted
+# Reports only. igate-ups.service is enabled at build time unless PI_UPS = no,
+# and acts only while it sees the HAT's heartbeat.
+Before=igate-ups.service
+ConditionPathExists=${dir}/ups-detect.sh
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=${dir}/ups-detect.sh ${secs}
+
+[Install]
+WantedBy=multi-user.target
+UNITEOF
+      ;;
     *) die "emit_ups_file: unknown file '${which}'" ;;
   esac
 }
@@ -1033,7 +1135,8 @@ cmd_watchdog_files() {
   rm -f "${out}/igate-watchdog.service" "${out}/igate-watchdog.timer" \
         "${out}/010-igate-watchdog" "${out}/99-igate-watchdog.rules" \
         "${out}/igate-selftest.service" "${out}/igate-selftest.timer" \
-        "${out}/igate-ups.service" "${out}/ups-shutdown.sh"
+        "${out}/igate-ups.service" "${out}/ups-shutdown.sh" \
+        "${out}/igate-hardware.service" "${out}/ups-detect.sh"
   emit_watchdog_file service "$user" "$dir" > "${out}/igate-watchdog.service"
   emit_watchdog_file timer   "$user" "$dir" > "${out}/igate-watchdog.timer"
   emit_watchdog_file sudoers "$user" "$dir" > "${out}/010-igate-watchdog"
@@ -1042,17 +1145,21 @@ cmd_watchdog_files() {
   local ups_secs="${CFG[PI_UPS_SHUTDOWN_SECS]:-60}"
   emit_ups_file script  "$dir" "$ups_secs" > "${out}/ups-shutdown.sh"
   emit_ups_file service "$dir" "$ups_secs" > "${out}/igate-ups.service"
+  emit_ups_file detect         "$dir" "${CFG[PI_UPS]:-auto}" > "${out}/ups-detect.sh"
+  emit_ups_file detect-service "$dir" "${CFG[PI_UPS]:-auto}" > "${out}/igate-hardware.service"
   cp "${SCRIPT_DIR}/udev/99-igate-watchdog.rules" "${out}/"
   chmod 644 "${out}/igate-watchdog.service" "${out}/igate-watchdog.timer" \
             "${out}/igate-selftest.service" "${out}/igate-selftest.timer" \
-            "${out}/99-igate-watchdog.rules" "${out}/igate-ups.service"
-  chmod 755 "${out}/ups-shutdown.sh"
+            "${out}/99-igate-watchdog.rules" "${out}/igate-ups.service" \
+            "${out}/igate-hardware.service"
+  chmod 755 "${out}/ups-shutdown.sh" "${out}/ups-detect.sh"
   chmod 440 "${out}/010-igate-watchdog"
   note "wrote ${out}/ for user ${user}, install dir ${dir}:"
   note "  igate-watchdog.service  igate-watchdog.timer"
   note "  igate-selftest.service  igate-selftest.timer"
   note "  010-igate-watchdog (sudoers)  99-igate-watchdog.rules (udev)"
   note "  igate-ups.service  ups-shutdown.sh (UPS HAT, ${ups_secs}s on battery)"
+  note "  igate-hardware.service  ups-detect.sh (logs whether the HAT is fitted; PI_UPS = ${CFG[PI_UPS]:-auto})"
 }
 
 install_services() {
@@ -1221,6 +1328,13 @@ EOF
   sudo cp "$tmp" "${sysd}/igate-ups.service"
   sudo chmod 644 "${sysd}/igate-ups.service"
   note "UPS shutdown installed (${ups_secs}s on battery, then poweroff)"
+  # HAT detection: logs at boot whether the HAT is fitted. Reports only.
+  emit_ups_file detect "$dir" "${CFG[PI_UPS]:-auto}" > "$tmp"
+  sudo install -D -m 755 "$tmp" "${ROOT_MNT}${dir}/ups-detect.sh"
+  emit_ups_file detect-service "$dir" "${CFG[PI_UPS]:-auto}" > "$tmp"
+  sudo cp "$tmp" "${sysd}/igate-hardware.service"
+  sudo chmod 644 "${sysd}/igate-hardware.service"
+  note "UPS HAT detection installed (PI_UPS = ${CFG[PI_UPS]:-auto})"
 
   emit_watchdog_file sudoers "$user" "$dir" > "$tmp"
   sudo install -D -m 440 "$tmp" "${ROOT_MNT}/etc/sudoers.d/010-igate-watchdog"
@@ -1418,15 +1532,20 @@ EOF
   sudo ln -sf /etc/systemd/system/igate-selftest.timer \
     "${ROOT_MNT}/etc/systemd/system/timers.target.wants/igate-selftest.timer"
 
-  # UPS HAT. Off unless asked for, because switching it on without
-  # dtoverlay=gpio-poweroff in config.txt gives a clean shutdown and a station
-  # that never powers back up — the exact failure this is meant to prevent.
-  if [[ "${CFG[PI_UPS]:-no}" == yes ]]; then
+  # UPS HAT. On for auto and yes, always together with dtoverlay=gpio-poweroff
+  # in config.txt (configure_boot uses the same test): the service without the
+  # overlay gives a clean shutdown and a station that never powers back up.
+  # Without a HAT the monitor sees no heartbeat and does nothing, so auto puts
+  # it on every card. Detection runs in every mode, so PI_UPS = no on a Pi that
+  # has a HAT is at least logged.
+  sudo ln -sf /etc/systemd/system/igate-hardware.service "${wants}/igate-hardware.service"
+  if [[ "${CFG[PI_UPS]:-auto}" != no ]]; then
     sudo ln -sf /etc/systemd/system/igate-ups.service "${wants}/igate-ups.service"
-    note "igate-ups.service enabled (graceful poweroff on mains loss)"
+    note "igate-ups.service enabled (PI_UPS = ${CFG[PI_UPS]:-auto}; acts only while the HAT's heartbeat is present)"
   else
-    note "igate-ups.service installed but not enabled (PI_UPS is not yes)"
+    note "igate-ups.service installed but not enabled (PI_UPS = no)"
   fi
+  note "igate-hardware.service enabled (logs whether the UPS HAT is fitted)"
   note "igate-logrotate.timer enabled"
   note "igate-firstboot.timer enabled (retries setup every 10 min until it succeeds)"
   note "igate-watchdog.timer enabled (checks the radio every minute)"
@@ -1497,13 +1616,18 @@ configure_boot_config() {
   # including the vendor's own script: whatever holds the pin is killed during
   # shutdown, it reverts to an input with BCM18's default pull-DOWN, and the HAT
   # reads "still alive" and back-feeds a halted Pi forever.
-  if [[ "${CFG[PI_UPS]:-no}" == yes ]]; then
+  #
+  # On every card unless PI_UPS = no: on a bare Pi nothing is wired to GPIO18.
+  # timeout_ms is 60000, not 15000: the HAT was measured taking ~15 s to cut,
+  # at the old ceiling, and a timeout that expires first strands the Pi halted
+  # on battery (AGENTS.md, PI-SETUP.md).
+  if [[ "${CFG[PI_UPS]:-auto}" != no ]]; then
     if sudo grep -qE '^dtoverlay=gpio-poweroff' "$cfg"; then
       note "gpio-poweroff overlay already present in config.txt"
     else
-      printf '\n[all]\n# UPS HAT: hold GPIO18 low while running, drive it high at poweroff.\ndtoverlay=gpio-poweroff,gpiopin=18,timeout_ms=15000\n' \
+      printf '\n[all]\n# UPS HAT: hold GPIO18 low while running, drive it high at poweroff.\n# Harmless on a bare Pi: nothing is wired to GPIO18.\ndtoverlay=gpio-poweroff,gpiopin=18,timeout_ms=60000\n' \
         | sudo tee -a "$cfg" >/dev/null
-      note "dtoverlay=gpio-poweroff,gpiopin=18,timeout_ms=15000 (under [all])"
+      note "dtoverlay=gpio-poweroff,gpiopin=18,timeout_ms=60000 (under [all])"
     fi
   fi
 

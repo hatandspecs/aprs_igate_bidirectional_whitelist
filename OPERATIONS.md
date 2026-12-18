@@ -75,6 +75,10 @@ What to exclude, and why, before comparing anything to anything.
 | **2026-11-29 16:43 – 18:42 UTC** | **KISS port 8001 open; E1 and E2 test sweeps (192 frames on `W3YA-1`, `WIDE1-1`, `WIDE2-1`); preamble varied 150 to 450 ms during E1** | Exclude from any channel-load, beacon or gated-traffic figure. Two momentary restarts, 16:43 and 18:42 UTC. Own beacons in the E1 window went out at whatever `TXDELAY` was last set |
 | 2026-11-06 ~18:00 UTC – 2026-12-09 02:24 UTC | **Receive audio gain about 19% lower**, radio volume knob most likely bumped while the radio was moved to test the redeployed antenna | Every station's Dire Wolf audio level dropped to ~81% of its old value on 11-06 (WO3T-1 47 to 38, KE4MHE-10 43 to 35, W3YA-1 24 to 20). Audio level is deviation times receive gain on FM, not signal strength, so compare levels only within one gain window. Packet counts are unaffected |
 | 2026-12-09 02:24 UTC onward | Volume knob turned up by the operator | WO3T-1 38 to 51, W3YA-1 20 to 26, about x1.33, no clipping. Current receive gain |
+| 2026-11-19 07 UTC – 2026-12-17 13:26 UTC | **N3DXC-2, N3SNN-3, W3VO-1 and K3DNA not heard relaying**, at different times: K3DNA after 11-19 07Z, W3VO-1 after 11-21 05Z, N3SNN-3 after 11-22 07Z, N3DXC-2 thinned from 11-22 and stopped after 11-29 16Z. All four back by 12-17 13:29Z | About 1,500 packets a day in early November against 46 from 11-23 to 12-06, so a total-heard comparison across these edges is a path comparison, not a receive one. Their own beacons kept arriving through other digipeaters throughout. See the 2026-12-17 entry and `returning_digis.py` |
+| 2026-12-07 16:36 UTC onward | **KE4MHE-10 not heard relaying** | About 4,000 packets a day before. Unchanged as of 2026-12-18 |
+| 2026-12-18 02:49 – 02:50 UTC | Pi rebooted for the UPS update, radio on | About a minute without decoding. The console log in `run/` from 00:22 UTC (the 19:22 EST archive run) to the reboot is lost; the dated packet log is intact |
+| **2026-12-24 to 2026-12-25 UTC (planned)** | **Santa tracker event, SANTAE and SANTAW** | **No maintenance, no reboot, no config change from 12-23 through 12-26.** The evening of 12-24 EST runs into the 12-25 UTC day, so both UTC days belong to the event |
 
 **That planned outage happened on 2026-11-13 and it was 52 minutes, as
 predicted here.** Radio off 12:31 EST, back on 13:23 EST. **The whole cycle fits
@@ -210,6 +214,77 @@ ability wanted on the day a storm is forecast.
 ---
 
 ## The log
+
+### 2026-12-17 — Santa tracker on 12-24: the station stays up; baseline recorded
+
+- **The event.** Two local Santa trackers, **SANTAE and SANTAW**, will follow
+  Santa riding with one of the local fire companies on 2026-12-24.
+  Representatives of the event asked whether this iGate could run during it.
+  It will: it is a long-term installation and runs anyway. Nothing is to be
+  changed on the station from 12-23 through 12-26 (data-quality table above).
+- **Why it is worth recording.** The trackers drive known streets around the
+  station on one evening, so their packets are a receive-reach survey in
+  miniature. The plan is to analyze the dated packet log afterward: which
+  positions were copied directly, which only through a digipeater, and which
+  not at all.
+- **SANTAE has already been on the air once, 2026-12-16 12:36 to 19:02 UTC**
+  (07:36 to 14:02 EST), which is the dry run to compare against:
+  - 406 copies: 110 copied directly, 163 through WO3T-1, 124 through W3YA-1,
+    8 through W3TM-10, 1 through W3VO-1.
+  - Grouped into transmissions (same position, course, speed and comment
+    within 60 s), about 209 transmissions: 87 copied directly (48 directly
+    only, 39 directly and through a digipeater), 122 only through a
+    digipeater, mostly WO3T-1 and W3YA-1 (60 both, 50 WO3T-1 alone, 9 W3YA-1
+    alone). The grouping is approximate: 110 direct copies against 87 direct
+    transmissions means some transmissions were copied directly twice or the
+    grouping split them.
+  - By hour (UTC, transmissions and how many were copied directly): 12Z 32
+    and 19, 13Z 50 and 0, 17Z 32 and 0, 18Z 90 and 64, 19Z 5 and 4. Whole
+    hours with no direct copy are the tracker out of direct range, not the
+    station down: WO3T-1 and W3YA-1 relayed it through them.
+  - Symbol `/f` (fire truck), comment `/K3CWP Alpha East Wirtz`, firmware
+    `MicroTrak FA v1.42`. Its most frequent position is about 5 km from the
+    station.
+  - **SANTAW has not been heard** in the dated log from 2026-11-01 through
+    12-18 02:50 UTC.
+- **`K3CWP*` is in `WHITELIST_CALLS`.** `igate.conf` was last modified
+  2026-12-11 18:48 EST, and the 11-29 backup does not have it, so it was
+  added then. K3CWP is the call in SANTAE's comment. K3CWP-9 (symbol `/>`,
+  a car) has been heard since 11-16, 741 packets to 12-15.
+- **Station state going into the event**, so the analysis has its context:
+  - Receive gain as set 12-09 (WO3T-1 level 52, W3YA-1 26, steady 12-14 to
+    12-18).
+  - KE4MHE-10 not relaying to this station since 12-07 16:36 UTC.
+  - N3DXC-2, N3SNN-3, W3VO-1 and K3DNA relaying again since 12-17 about
+    13:26 UTC, after a gap from late November. Whether they still are on
+    12-24 changes which paths a tracker can reach this station by, so check
+    before reading the event's numbers.
+  - `PI_UPS = yes`; console-log archive runs at 19:22 EST, which falls during
+    the evening of the event. The dated packet log does not depend on it.
+
+### 2026-12-17 — UPS detection installed, rebooted, web fix, SSH key
+
+- 21:48 EST (02:48 UTC 12-18): `ups-detect.sh` and `igate-hardware.service`
+  installed, `ups-shutdown.sh` refreshed (spelling-only diff) and
+  `igate-ups.service` reinstalled (identical); `PI_UPS = yes` in `pi.conf`.
+  The docs, `pi.conf` and `build_pi_image.sh` were copied to the Pi; every
+  runtime file already matched the repository and was not touched.
+  `config.txt` already read `timeout_ms=60000` and was not edited.
+- 21:49 EST: rebooted after 66 days up. Back in under a minute. After boot:
+  `UPS HAT detected (heartbeat on GPIO27, DS3231 at /dev/rtc0)`, GPIO18
+  `power_ctrl out lo`, Direwolf decoding and connected to APRS-IS on 14580,
+  no failed units, clock synchronized.
+- The reboot emptied the web page's gated-to-RF table (console log on the
+  tmpfs). The 02:06Z 12-18 self-test (msgid 96) is lost from the console log
+  but recorded in `logs/gated-echoes.tsv`; everything up to 22:05Z 12-17 was
+  in the 19:22 archive chunk.
+- 21:58 EST: `igate_web.py` with the archive-reading fix and
+  `test_web_logging.py` deployed, old file kept as
+  `igate_web.py.bak-2026-12-17`, `igate-web` restarted with `sudo systemctl
+  restart`. `/api/status` showed 6 gated on 12-17 UTC (KD3CCO-1 to
+  KD3CCO-7, last 22:05:22Z). Direwolf was not restarted.
+- 21:57 EST: `~/.ssh/id_github_20260322.pub` added to `igate`'s `authorized_keys`; key
+  login confirmed.
 
 ### 2026-12-08 — heard-packet drop traced to KE4MHE-10; gated-to-RF table deployed
 

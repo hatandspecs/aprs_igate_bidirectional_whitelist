@@ -69,7 +69,7 @@ can override what.
 | The radio's USB connection | **FTX-1:** a USB-A to USB-C cable. **VX-6R:** a Digirig Lite, a USB cable for it, and Digirig's VX-6R audio/PTT cable. On a **Pi 3A+** also a powered USB hub (with its own supply) between the Pi and the Digirig; a **Pi 3B+** takes the Digirig directly |
 | The radio, antenna, and a real ground/counterpoise | Per the RFI notes in the main README. A VX-6R left running needs DC power (Yaesu E-DC-5B or E-DC-6); the battery does not last. **Not** from the hub or a USB boost cable — see Troubleshooting |
 | *Optional:* a DS3231 real-time clock | An **Adafruit PiRTC** (product 4282) with an **Energizer CR1220** here — the cell is not included with the board. It presses onto header pins 1-9 (odd row), no wiring and no soldering, and nothing conflicts: this build's only GPIO use is a pin inside the USB sound card, not on the Pi. Without a clock the station comes up with the wrong time after every outage and timestamps every packet it gates until NTP corrects it. Set `PI_RTC = ds3231` in `pi.conf` |
-| *Optional:* a [PiShop UPS HAT](https://www.pishop.us/product/raspberry-pi-ups-hat/) | Carries a DS3231, so it replaces the clock above rather than adding to it. Gives a clean shutdown on mains loss and an unattended boot on mains return. **It needs `dtoverlay=gpio-poweroff` to cut power at the end of the shutdown** — set `PI_UPS = yes`, and see "The UPS HAT" below for the one line that makes it work and the two checks that confirm it. A battery cannot keep the *gateway* on the air, because the radio has its own mains supply and is dark from the first second regardless; what it buys is an unmount before the power goes |
+| *Optional:* a [PiShop UPS HAT](https://www.pishop.us/product/raspberry-pi-ups-hat/) | Carries a DS3231, so it replaces the clock above rather than adding to it. Gives a clean shutdown on mains loss and an unattended boot on mains return. **It needs `dtoverlay=gpio-poweroff` to cut power at the end of the shutdown**, which the default `PI_UPS = auto` writes on every card (it is inert on a bare Pi, and the HAT is detected at boot); see "The UPS HAT" below for the one line that makes it work and the two checks that confirm it. A battery cannot keep the *gateway* on the air, because the radio has its own mains supply and is dark from the first second regardless; what it buys is an unmount before the power goes |
 
 The full parts list, with the reasoning behind each choice, is
 ["What it takes to build one" in README.md](README.md#what-it-takes-to-build-one).
@@ -1013,7 +1013,7 @@ dtoverlay=gpio-poweroff,gpiopin=18,timeout_ms=60000
 it high as the final act of the power-off path, after every filesystem is
 unmounted.
 
-`build_pi_image.sh` writes this line when `PI_UPS = yes`, but **only into a card
+`build_pi_image.sh` writes this line unless `PI_UPS = no`, but **only into a card
 it is building**. On a Pi that is already running, add it by hand and leave it
 there — removing it disarms the HAT.
 
@@ -1026,23 +1026,44 @@ because power is cut long before it.
 
 ### 2. The monitor — userspace decides when
 
-`PI_UPS = yes` also generates `ups-shutdown.sh` and `igate-ups.service`. The
+`PI_UPS = auto` (the default) or `yes` also enables `ups-shutdown.sh` and
+`igate-ups.service`. The
 script reads **GPIO17** (0 = mains present, 1 = on battery) and **GPIO27** (a
 heartbeat), and calls `systemctl poweroff` after `PI_UPS_SHUTDOWN_SECS` on
 battery. It never touches GPIO18.
 
 It refuses to act on GPIO17 unless GPIO27 is alive, because an unconnected input
 is a floating pin whose value means nothing — without that guard, enabling the
-setting with no HAT fitted would power the station down.
+setting with no HAT fitted would power the station down. That guard is what
+lets `auto` put the monitor on every card: on a bare Pi it watches and does
+nothing.
+
+`igate-hardware.service` runs `ups-detect.sh` at boot and logs whether the HAT
+is fitted, by its heartbeat on GPIO27 or its DS3231 at `/dev/rtc0`, either
+being enough. It only reports; it never turns the monitor off, because a
+missed sample would take a real HAT's shutdown away. `PI_UPS = yes` makes a
+HAT that is not found a warning, and `PI_UPS = no` (no monitor, no overlay)
+warns if one is.
+
+```bash
+journalctl -u igate-hardware -b -o cat
+```
+
+```
+ups-detect: UPS HAT detected (heartbeat on GPIO27, DS3231 at /dev/rtc0)
+ups-detect: PI_UPS = auto: igate-ups acts on a mains loss
+```
 
 Install it with the other system files (step 2 above), plus:
 
 ```bash
 ssh -t igate@aprs-igate.local '
   sudo install -m 755 -o root -g root /tmp/wd/ups-shutdown.sh   /opt/aprs-igate/ &&
+  sudo install -m 755 -o root -g root /tmp/wd/ups-detect.sh     /opt/aprs-igate/ &&
   sudo install -m 644 -o root -g root /tmp/wd/igate-ups.service /etc/systemd/system/ &&
+  sudo install -m 644 -o root -g root /tmp/wd/igate-hardware.service /etc/systemd/system/ &&
   sudo systemctl daemon-reload &&
-  sudo systemctl enable --now igate-ups.service'
+  sudo systemctl enable --now igate-ups.service igate-hardware.service'
 ```
 
 ### 3. Confirm it, before trusting it
