@@ -217,6 +217,28 @@ ability wanted on the day a storm is forecast.
 
 ## The log
 
+### 2026-12-19 03:47 UTC (22:47 EST 12-18) — self-test moved from KD3CCO-1 to KD3CCO-15
+
+KD3CCO-1 becomes the digi-pi-ter's own callsign, at home and on the bench. A
+digipeater beaconing as KD3CCO-1 makes iGates, this one included, treat it as
+local and gate messages addressed to it down to 144.390, and the FT5DR's acks
+to every self-test were addressed to KD3CCO-1. The self-test now sends as
+KD3CCO-15, the APRS "generic additional" SSID; -10 is this station and -5 is
+customarily a phone app.
+
+`SELFTEST_FROM = KD3CCO-15` in `igate.conf`, the blank default in
+`deploy_igate.sh` changed from `-1` to `-15`, and `w3ya_length_sweep.py`'s
+`--from` default likewise. All three copied to the Pi by `scp` after
+confirming the Pi's copies matched HEAD; md5 checked on both ends. No
+restart: only the `selftest` command reads `SELFTEST_FROM`, and the rendered
+filter was unchanged. A manual self-test, transmitted 03:47:26 UTC, passed all four steps
+as `KD3CCO-15>APRS,TCPIP*::KD3CCO-7 :selftest 55{55`, with step 4 on 8
+repeats over 16 beacons (WO3T-1 6, W3YA-1 1, W3TM-10 1).
+
+**For analysis:** every "gated down: KD3CCO-1 to KD3CCO-7" count before this
+time is self-tests; after it they are KD3CCO-15 to KD3CCO-7, and KD3CCO-1 is
+a digipeater.
+
 ### 2026-12-18 evening — bit-rate test against W3YA-1: bit timing is not the wall
 
 Two runs from the Pi, under KD3CCO-10, by `w3ya_baud_sweep.sh` (copied to

@@ -44,7 +44,11 @@ The design doc separates **Specification** (what it must do) from **Findings**
   re-check the published ones from time to time: this class of breakage
   arrives long after the commit.
 - **Never send test traffic as `MYCALL`** — Direwolf drops frames it originated.
-  `selftest` sends as `IGLOGIN_CALL-1` and refuses if that equals `MYCALL`.
+  `selftest` sends as `SELFTEST_FROM`, **KD3CCO-15 since 2026-12-19 03:47 UTC**
+  (KD3CCO-1 before; the blank default is now `IGLOGIN_CALL-15`), and refuses
+  if that equals `MYCALL` or `IGLOGIN_CALL`. KD3CCO-1 is now the digi-pi-ter's
+  callsign (`aprs-pi-digipeter`), so an analysis that finds self-tests by
+  source must look for both calls across that time.
 - **`IS GATED` in the monitor is not proof of transmission.** `[0L]` means the
   frame reached the modem, not that the radio keyed. Only an acknowledgement
   proves delivery, which is what `selftest` measures.

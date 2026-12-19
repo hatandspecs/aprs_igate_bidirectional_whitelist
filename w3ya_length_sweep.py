@@ -124,7 +124,7 @@ def main():
     ap.add_argument("--cycles", type=int, default=3)
     ap.add_argument("--interval", type=float, default=40.0, help="seconds")
     ap.add_argument("--to", default="KD3CCO-7")
-    ap.add_argument("--from", dest="src", default="KD3CCO-1")
+    ap.add_argument("--from", dest="src", default="KD3CCO-15")
     ap.add_argument("--dir", default=os.path.join(os.path.expanduser("~"), "aprs-igate"))
     ap.add_argument("--marker", default="L",
                     help="first character of the text, so runs at different\n                         power or antenna are separable in the log without\n                         changing any frame length")

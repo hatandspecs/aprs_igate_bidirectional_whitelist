@@ -2804,7 +2804,8 @@ cmd_selftest() {
   # matches that client's own login, so a test sent as IGLOGIN_CALL is
   # accepted, distributed to the whole network, and never routed back to this
   # gateway — which looks exactly like a broken IGFILTER and is not.
-  local from="${CFG[SELFTEST_FROM]:-${CFG[IGLOGIN_CALL]:-}-1}"
+  # -15: -1 is the digi-pi-ter's callsign (see SELFTEST_FROM in igate.conf).
+  local from="${CFG[SELFTEST_FROM]:-${CFG[IGLOGIN_CALL]:-}-15}"
   local timeout="${CFG[SELFTEST_TIMEOUT]:-120}"
 
   # --- what this proves, and what it refuses to guess -------------------
@@ -2857,7 +2858,7 @@ cmd_selftest() {
     echo "  callsign is that client's own login. The message would be accepted," >&2
     echo "  distributed to the rest of the network, and never routed back here —" >&2
     echo "  which presents as a broken IGFILTER and is not. Use an SSID of your" >&2
-    echo "  call, such as ${CFG[IGLOGIN_CALL]}-1; the passcode is the same." >&2
+    echo "  call, such as ${CFG[IGLOGIN_CALL]}-15; the passcode is the same." >&2
     exit 1
   fi
   _gather_state
