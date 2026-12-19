@@ -129,13 +129,15 @@ The design doc separates **Specification** (what it must do) from **Findings**
   them.** The 2026-11-08 archive has it generic, so the 11-07/11-08
   measurements are unaffected, and `WIDE1-1,WIDE2-1` is the normal state to
   expect.
-- **W3YA-1 is the weakest of the three digipeaters into this receiver**, which
-  is the number the frame-length hypothesis was missing. Measured 2026-11-28:
-  W3YA-1 arrives at audio level 19-20 against WO3T-1 at 39-41 and KE4MHE-10 at
-  34-36. The most marginal link, driving a hardware DPLL with no error
-  correction, is where the longest frames this station sends would fail first.
-  Supporting, not conclusive: it is a receive level standing in for a transmit
-  path, and the two length tests below are still the ones that settle it.
+- **W3YA-1 arrives at the lowest audio level of the eight digipeaters this
+  receiver hears, and that is its deviation, not its signal.** Level 20
+  against 26 to 48 for the other seven (2026-11-09 to 12-08, one receive-gain
+  window), K3DNA on identical hardware at 48. Its manager's settings
+  (2026-12-18) show `XMITLVL 36` against a default of 100. **The 2026-11-28
+  reading of this as "the weakest, most marginal link" was wrong**: on FM the
+  level tracks deviation and receive gain, not signal strength, and the
+  length wall is on W3YA-1's receive side, which its transmit drive does not
+  touch. See "W3YA-1's own settings, its slow clock and its low deviation".
 - **`systemctl start` on an active oneshot does nothing** — use `restart`.
   `systemctl is-active` reports the unit, not the gateway; `./deploy_igate.sh
   status` reports what is actually running.
@@ -955,6 +957,161 @@ KD3CCO-7 in the 2026-11-07 window begins `W3YA-1,WIDE1`, with WO3T-1 or
 KE4MHE-10 taking the second hop afterward. Those two never heard the handheld
 directly, they heard W3YA-1's repeat. Treat second-hop digipeaters in this
 log as evidence about W3YA-1's coverage, not the handheld's.
+
+### W3YA-1's own settings, its slow clock and its low deviation (2026-12-18)
+
+W3YA-1's manager read the KPC-3+ `DISPLAY` listing on 2026-12-18. The redacted
+copy (`MYREMOTE` and `RTEXT` removed) is `w3ya1-kpc3-settings-2026-12-18.txt`,
+**gitignored: it stays on this machine and is not in the public repository**;
+**the emailed original carries
+the remote-access password (`RTEXT`) in plain text, so it never goes into the
+repository or an article.** Written up as
+`hamradio-source/_articles/w3ya-kpc3-clock-and-deviation-2026-12.md` (draft).
+
+**Run `w3ya_kpc_health.py FRAMES OUTDIR [MAPDIR]` before re-deriving any of
+this.** It needs matplotlib and scipy, plus folium for the map; on this machine
+the `mesh_geo_analysis` env has all three, and `environment-analysis.yml`
+lists them. FRAMES is a directory of `frames-*.log.gz` archive chunks.
+
+**What the settings rule out** (checked against the KPC-3+ manual, Rev H):
+
+- **No setting limits a relayed frame's length.** `PACLEN` covers only frames
+  built from the serial port, and 128 was the default. `PBBS 100` is the
+  default for a 128K unit. So the 102-byte emission ceiling, the 97-byte
+  wall and the station-dependent edge below it are not configuration.
+- **Named paths and `WIDEn-N` are separate code**: `DIGIPEAT ON` relays
+  `W3YA-1` by name, adding nothing; `UITRACE WIDE,30` relays `WIDEn-N`,
+  inserting the callsign (+7 B) with a 30 s duplicate window. `UIDIGI` traps
+  `WIDE4-4` to `WIDE7-7`; `UIFLOOD WPA,30,ID`; `UIDUPE 30`; `UIDWAIT OFF`;
+  `TXDELAY 18`; `MYALIAS` off. **A named relay is not 7 bytes longer**; the
+  2026-11-14 article's sweep table said it was and is corrected in place.
+- **`PACLEN` was raised to 200 on 12-18.** Predicted to change nothing; any
+  relay over 102 B after that edge falsifies the prediction.
+- **The `BTEXT` beacon is never heard**: 0 copies in 39 days of archive.
+
+**What this station's logs show, 2026-11-09 to 2026-12-16:**
+
+| Finding | Value | Control |
+|---|---|---|
+| 10-min beacon slot | 12.28 min, x1.228 | K3DNA (same `APN391`): 10.0 exactly |
+| hourly beacons | 73.7 min, x1.228 | WO3T-1 ID: 60.00 |
+| daily range of the stretch | x1.193 to x1.290 | worst week 11-16 to 11-22 |
+| own beacons decoded here | 2,739 of 4,421, 62% | WO3T-1: 907/913 ID, 1,797/1,830 position |
+| 86 B against 93 B beacons | 62% against 62 to 63% | no length effect at this receiver |
+| runs of misses | geometric: 629 single misses against 645 expected | independent failures, not outages |
+| audio level, median | 20 | other seven 26 to 48; K3DNA 48 |
+| mark/space ratio | +1.9 dB | other seven +4.9 to +7.4 |
+| daily stretch vs decode rate | Spearman -0.63, p 2e-5, 38 days | partial on load -0.57, p 2e-4 |
+
+- **Every other digipeater keeps time.** Section 6 of the script, over each
+  digipeater's own beacons heard direct (40 copies or more): K3DNA 10.00,
+  W3VO-1 10.00 and its hourly ID 60.00, N3SNN-3 20.02, WO3T-1 29.88 and ID
+  60.00, N3DXC-2 30.03, W3TM-10 30.03, all within 0.4% of a whole minute and
+  97 to 100% of gaps on that grid. W3YA-1 is 1.228 on both schedules and only
+  32 to 61% on its own grid, because the period drifts, mostly within a day. KE4MHE-10 has
+  no direct stream of 40. K3DNA's commonest gap is 20 min (two interleaved
+  beacons); the period rule divides by 2 to 4 for that case, never below the
+  shortest gap.
+- **The same factor on the 10-minute and 60-minute beacons means a slow timer,
+  not added delay.** It is not the crystal: the same processor times the
+  1200-baud bits, and a 23% error would make W3YA-1 undecodable. Missed timer
+  interrupts would fit; that is inference.
+- **Not temperature** (N3DXC weather, Spearman +0.22, p 0.20, 36 days).
+  **Load adds 3 to 4 points on top of a ~21% base**: daily +0.33 (p 0.04),
+  but within a day, gap length against frames/min decoded here during the
+  gap is Spearman +0.43 with day and hour medians removed, median gap 12.12
+  min in the quietest fifth to 12.52 in the busiest. Every 12th gap (past
+  the serial correlation) still gives +0.42 and +0.53, n 143.
+- **Section 7 treats the beacon train as a clock signal** (article section
+  "The beacon train as a clock signal"). Autocorrelogram: W3YA-1's comb
+  washes into a flat floor by ~240 min, the controls stay needle-thin to 6 h;
+  peak area 0.61 to 0.64 at every lag to 2.5 h (misses independent at every
+  lag). Peak width against lag, log-log slope: W3YA-1 0.82 pooled, 0.79
+  within-day (drift, mostly within the day); W3TM-10 0.48 (random walk,
+  period 30.03 = 30 min + ~2 s, fits a timer restarted after each TX);
+  WO3T-1 0.05 and 0.07 (constant; the 0.5 to 0.8 s floor is Dire Wolf's
+  whole-second timestamps). Serial correlation of one-slot gaps: W3YA-1
+  +0.46 at lag 1, zero by ~2.5 h; W3TM-10 within noise. Epoch folding per
+  day agrees with the median gap (r 0.88), Spearman vs copy -0.67, not
+  meaningfully sharper; Rayleigh Z/N median 0.43 for W3YA-1 against 1.00 for
+  WO3T-1. O-C on the 14 days with 18 unbroken hours: steadiest 63 s rms,
+  worst (11-20) 258 s, one arch, ~2% slow all morning and ~2% fast after.
+- **W3YA-1's position beacons run on its time-of-day clock**:
+  `BLT n EVERY 00:30:00 STARTING AT 00:00:00` (and 00:10, hourly at 00:20
+  and 00:50). The beacon slowness and `DAYTIME` are one clock.
+- **The 23% is not in the bit clock** (23% would fail every frame within a
+  few bits). Resync on every transition (NRZI plus stuffing, one at least
+  every 7 bits) stops drift building up only while the receiver's timing loop
+  out-corrects the gap between clocks; beyond that it slips steadily and
+  fails at a fixed time into the frame. So a smaller bit-timing gap COULD set
+  a length edge. **Tested 2026-12-18 and ruled out** (OPERATIONS.md entry,
+  `w3ya_baud_sweep.sh`, `w3ya_baud_report.py`, archive
+  `archive-2026-11-28/experiments-2026-12-18/`): 89 B 0/24 at 1188, 1200 and
+  1212 baud while 76 and 83 B relayed at all three; W3YA-1 relayed 76 B sent
+  at 1164, 1170 and 1230 baud (-3%, -2.5%, +2.5%). A loop holding 3% over 620
+  bits does not fail 89 B for a gap under 0.5%. Still open: a processor
+  falling behind (test: relay rate by length, slow vs fast spells, not yet
+  done), and receive audio, radio, site.
+- **Dire Wolf's `MODEM n` sets transmit AND receive rate.** Any off-rate test
+  from this one station also receives W3YA-1's (1200-baud) relays off-rate.
+  On generated audio the receiver decodes 1200 baud from a 1164 to 1260
+  setting; on W3YA-1's real signal its slicer count (the `|` marks after the
+  audio level, of 9) fell to 1 or 2 at ±2.5 to 3%. Past about ±2.5%, a zero
+  is this receiver, not W3YA-1. W3YA-1's own tolerance edges, and the 977-baud
+  "23% universe" check, need a second receiver held at 1200.
+- **`MODEM` is not validated by `deploy_igate.sh`**; any integer renders.
+  `gen_packets` on the Pi reads packets from a FILE, not the command line (a
+  44-byte WAV means it read nothing).
+- **APRS-IS refuses the login name `N0CALL`.** `aprsis_listen.py` logs in as
+  `LISTEN1`, passcode -1 (receive-only); no callsign needed for listening.
+- **Every W3YA-1 relay rate this station has measured is likely low by about
+  the 62% copy rate.** The zero at 97 B and up survives it.
+- **Compare audio levels only inside one receive-gain window.** The volume
+  knob moved at 2026-12-09 02:24 UTC (OPERATIONS.md); the script stops levels
+  at 21:24 EST on 12-08.
+- **The combined beacon train drops 16 back-to-back pairs.** The hourly
+  WIDE2-2 and WIDE2-1 beacons sometimes go out 1 to 5 s apart; counted as two
+  slots they add a phantom slot and shift every later slot number by one,
+  which shows up as one-slot jumps in O-C. `w3ya_beacons` keeps the first of
+  any two copies under 60 s apart (fixed 2026-12-18; copy rate 2,755/4,437
+  became 2,739/4,421, still 62%).
+- **Count slots only across runs of up to 4 misses for W3YA-1** (pulsar
+  "phase connection"). Its period moves by up to ~0.7 min a slot, so longer
+  silences make the slot count ambiguous. `slot_numbers(..., brk_slots=4.5)`.
+- **The beacon slot is measured from single-slot gaps (10.8 to 14.5 min).**
+  On the slowest days the slot drifts by up to half a minute, so the
+  rounded-gap count of beacons sent is good to a few percent, not to a beacon.
+
+**The plan with W3YA-1's manager, in order** (OPERATIONS.md 2026-12-18 entry):
+
+1. Record the 12-18 visit: when `PACLEN` changed, and whether anything was
+   power-cycled or reseated.
+2. Set `DAYTIME`, read it 24 h later. Predicted 3.9 to 5.4 h lost. Can be done
+   remotely; changes nothing on the air.
+3. Raise `XMITLVL` in steps while this station reads W3YA-1's audio level,
+   aiming for the neighbors' 35 to 48 (current receive gain is x1.33 the
+   window above, so re-measure the neighbors first). A week on either side
+   compares decode rates; the wall should not move.
+4. Digi-pi-ter as W3YA-1 for one to two hours on the FT-2900R, KPC-3+
+   disconnected, with a length sweep at 83, 89, 95 and 99 B naming W3YA-1.
+   Swaps the radio too, so a moved wall cannot say which. **The iGate runs a
+   substitute radio that day**: the VX-6R at 5 W, chosen 2026-12-18 over the
+   Radtel RT-880G (10 W) for its receiver, since decode rates are the
+   measurement and 5 W did not move the cliff in November. Install
+   it a day early, re-measure W3YA-1's and WO3T-1's beacon decode rates and
+   the audio levels on it, and send the same sweep to the KPC-3+ through it
+   that morning, so the KPC and Pi sweeps share transmitter and receiver.
+   Sweep: 74 B control, 83, 89, 95, 99, and 150 B as the positive control.
+   Disable the handheld's battery saver, dual watch and APO, and check
+   `TXDELAY` against its key-up time before trusting a zero. Not 12-23 to
+   12-26. Log the swap in OPERATIONS.md: new radio, new gain window.
+5. TNC-only swap into W3YA-1's own radio (aprs-pi-digipeter BENCH-TEST.md
+   step 10), same sweep. This one separates the KPC-3+ from the radio.
+
+**Remote administration** is the KPC-3+'s `MYREMOTE`: connect to that
+callsign, answer a challenge built from `RTEXT`, and any command can be
+changed. Dire Wolf has no equivalent, so after a swap to the digi-pi-ter,
+changes need SSH or a site visit.
 
 ### W3YA-1: the whole-archive audit (2026-11-15) supersedes the 97-byte ceiling
 

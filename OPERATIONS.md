@@ -78,6 +78,8 @@ What to exclude, and why, before comparing anything to anything.
 | 2026-11-19 07 UTC – 2026-12-17 13:26 UTC | **N3DXC-2, N3SNN-3, W3VO-1 and K3DNA not heard relaying**, at different times: K3DNA after 11-19 07Z, W3VO-1 after 11-21 05Z, N3SNN-3 after 11-22 07Z, N3DXC-2 thinned from 11-22 and stopped after 11-29 16Z. All four back by 12-17 13:29Z | About 1,500 packets a day in early November against 46 from 11-23 to 12-06, so a total-heard comparison across these edges is a path comparison, not a receive one. Their own beacons kept arriving through other digipeaters throughout. See the 2026-12-17 entry and `returning_digis.py` |
 | 2026-12-07 16:36 UTC onward | **KE4MHE-10 not heard relaying** | About 4,000 packets a day before. Unchanged as of 2026-12-18 |
 | 2026-12-18 02:49 – 02:50 UTC | Pi rebooted for the UPS update, radio on | About a minute without decoding. The console log in `run/` from 00:22 UTC (the 19:22 EST archive run) to the reboot is lost; the dated packet log is intact |
+| 2026-12-18 23:32 – 00:33 UTC (18:32 – 19:33 EST) | **Bit-rate test from this station**: Dire Wolf `MODEM` set to 1164 to 1254 baud in blocks, `KISS_PORT` 8001, 126 test frames to W3YA-1 by name | Receive was off-rate too in every non-1200 block, losing margin on weak signals beyond ±1.5%, so decode counts in this hour are not comparable. Own beacons in those blocks went out off-rate. Restored 19:33 EST, md5 verified |
+| 2026-12-18, time not yet recorded, onward | **W3YA-1's `PACLEN` raised from 128 to 200** by its manager, at the site | Not this station. By the KPC-3+ manual it changes nothing about relaying, so it is a held-out test: any W3YA-1 relay longer than 102 B after this edge says otherwise. Whether the TNC was also power-cycled or a cable reseated is not yet known, and either would be a confound |
 | **2026-12-24 to 2026-12-25 UTC (planned)** | **Santa tracker event, SANTAE and SANTAW** | **No maintenance, no reboot, no config change from 12-23 through 12-26.** The evening of 12-24 EST runs into the 12-25 UTC day, so both UTC days belong to the event |
 
 **That planned outage happened on 2026-11-13 and it was 52 minutes, as
@@ -214,6 +216,59 @@ ability wanted on the day a storm is forecast.
 ---
 
 ## The log
+
+### 2026-12-18 evening — bit-rate test against W3YA-1: bit timing is not the wall
+
+Two runs from the Pi, under KD3CCO-10, by `w3ya_baud_sweep.sh` (copied to
+`~/w3ya-runs/`, run as `igate` with `deploy_igate.sh restart` between blocks,
+so no sudo; removed from the Pi afterward). `igate.conf` was backed up to
+`igate.conf.bak-baud-2026-12-18` (left in place), only `MODEM` and
+`KISS_PORT` changed, and the original was restored and md5-verified after each
+run: `MODEM 1200`, `KISSPORT 0`, `IGTXVIA 0 WIDE1-1,WIDE2-1`, nothing on 8001.
+
+- **18:32 to 19:09 EST, ±1%:** blocks at 1200, 1212, 1188, 1200 baud; 76, 83
+  and 89 B named to W3YA-1, six each per block, 30 s apart, 72 frames. 89 B
+  went 0 of 24 at every rate; 76 and 83 B relayed at every rate.
+- **19:11 to 19:33 EST, steps:** 76 B only, six each at 1200, 1182, 1218, 1170,
+  1230, 1242, 1164, 1254, 1200; 54 frames. W3YA-1 relayed at 1164, 1170 and
+  1230. Nothing at 1242 or 1254, where this station's own receiver (set to the
+  same rate) had run out of margin on W3YA-1's relays: Dire Wolf's slicer
+  count fell from 4 to 6 of 9 near 1200 to 1 or 2 at ±2.5 to 3%.
+- **A read-only APRS-IS listener** (`aprsis_listen.py`, login `LISTEN1`,
+  passcode -1, filter `b/KD3CCO-10`) ran 18:51 to 19:36 as a second view. It
+  saw only direct copies gated by W3SWL-2 and N3SIM-10.
+
+Logs, run outputs and the listener log are in
+`archive-2026-11-28/experiments-2026-12-18/`; `w3ya_baud_report.py` scores
+them.
+
+### 2026-12-18 — W3YA-1's KPC-3+ settings received; its manager and I working together
+
+- **Not an event at this station.** Recorded here because it puts edges in
+  the data this station collects about W3YA-1.
+- **W3YA-1's manager went up to the site and read out the full KPC-3+
+  `DISPLAY` listing.** A copy with the remote-access lines (`MYREMOTE`,
+  `RTEXT`) removed is `w3ya1-kpc3-settings-2026-12-18.txt`, kept locally and
+  gitignored, not published. **The original, as emailed, carries the `RTEXT`
+  password in plain text: never commit or publish it.**
+- **He raised `PACLEN` from 128 to 200** while there. The time, and whether
+  anything else was touched (power cycle, cables), are to be asked and
+  written here when known. Data-quality table row added.
+- **What the listing and this station's logs showed**, from
+  `w3ya_kpc_health.py` over 2026-11-09 to 2026-12-16 (AGENTS.md, "W3YA-1's
+  own settings, its slow clock and its low deviation"): no setting limits a
+  relayed frame's length; its TNC clock runs about 23% slow; `XMITLVL` is 36
+  against a default of 100; this station decodes 62% of its own beacons.
+- **We are now working on W3YA-1 together.** The plan, in order: record the
+  12-18 visit; set its clock and read it 24 h later; raise its transmit drive
+  while this station reads its audio level; a one- to two-hour digi-pi-ter
+  session as W3YA-1 on the FT-2900R; then a TNC-only swap into W3YA-1's own
+  radio. The two sweeps in steps 4 and 5 are the only transmissions from
+  here, about 60 frames each. Steps 2 and 3 change W3YA-1 and must each get a
+  dated line here when they happen, since both move numbers this station
+  measures (beacon timing, audio level, decode rate).
+- **Nothing in this plan happens 12-23 through 12-26**, the Santa tracker
+  window.
 
 ### 2026-12-17 — Santa tracker on 12-24: the station stays up; baseline recorded
 
