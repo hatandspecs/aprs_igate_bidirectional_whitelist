@@ -962,6 +962,85 @@ KE4MHE-10 taking the second hop afterward. Those two never heard the handheld
 directly, they heard W3YA-1's repeat. Treat second-hop digipeaters in this
 log as evidence about W3YA-1's coverage, not the handheld's.
 
+### Channel load on 144.390 and decoding against it (2026-12-20)
+
+Three scripts, read-only against the logs, behind the draft
+`hamradio-source/_articles/aprs-channel-load-2026-12.md`:
+
+| Script | Does | Writes |
+|---|---|---|
+| `channel_load.py LOGDIR OUTDIR [--txd 0.30] [--tail 0.03]` | Parses every `frames-*.log.gz` into one row per frame, with airtime from exact AX.25 bit stuffing | `events.csv.gz`, `coverage.csv` |
+| `channel_load_decode.py OUTDIR` | Infers missed digipeater beacons from fixed timers, with the load around each slot | `slots.csv` |
+| `channel_load_report.py OUTDIR` | Every number, table and figure in the article | `report.txt`, `scenario.csv`, `fig_*.png` |
+| `channel_load_map.py OUTDIR` | Folium map of the eight nearby digipeaters, colored by site (W3TM-10 residential, the rest mountaintop), thin lines, each label giving distance and packets repeated (rx frames with sender != src, from `events.csv.gz`). Imports positions and helpers from `returning_digis_maps.py` | `aprs_channel_load_2026-12_digipeaters_map.html` |
+
+`channel_load_map.py` needs folium, which the analysis env lacks; it was run
+with the `mesh_geo_analysis` env. The PNG is
+`google-chrome --headless=new --hide-scrollbars --window-size=1200,900
+--virtual-time-budget=8000 --screenshot=digis_map.png file://...`.
+
+Run the other three in the `environment-analysis.yml` env (statsmodels is needed); OUTDIR has
+been `analysis-out/channel-load/`, gitignored. LOGDIR is one folder of
+symlinks: `archive-2026-11-28/frames-2026-11-09*` through
+`frames-2026-11-28-live.log.gz`, plus everything in `archive-2026-12-20/`,
+which was pulled from the Pi on 2026-12-20 (`/opt/aprs-igate/archive/frames/`
+for 11-29 to 12-17, `run/direwolf.log.1.gz` as `-run1`, and the live log as
+`-live`). Duplicate frames across overlapping files are dropped in the parse.
+Coverage is 2026-11-09 03:05 UTC to 2026-12-20 19:19 UTC with one hole,
+12-18 00:00 to 02:50 UTC.
+
+- **"Load" means busy fraction**: the share of time with at least one decoded
+  frame on the air, overlaps counted once, from the exact union of intervals.
+  Offered load G counts overlaps twice and is what the ALOHA and CSMA models
+  take; convert with busy = 1 - exp(-G). A frame's airtime is 0.30 s preamble +
+  stuffed bits / 1200 + 0.03 s tail; the logged timestamp is the frame's end.
+- **`EXCLUDE` in the report script removes the 11-29 16:43 to 18:42 UTC
+  sweeps and the 12-18 23:32 to 00:33 UTC off-rate baud test**, per
+  OPERATIONS.md. Add any new contaminated window there, not by hand.
+- **Periods**: November (Nov 9 to Dec 6, KE4MHE-10 relaying), early December
+  (Dec 8 to 16), now (Dec 17 onward); Dec 7 belongs to none. Results on
+  2026-12-20: busy 9.02%, 3.71%, 5.73%.
+- **Beacon streams are kept only if they keep time**: median residual 5 s or
+  less and 80% of gaps usable. Without that filter N3DXC-2's hourly streams
+  and W3VO-1 invent a miss in every gap.
+- **Do not build a 10 ms occupancy grid over the whole span.** It ran out of
+  memory (exit 144). `_measure` in the report script computes the union
+  exactly from merged intervals and matched the grid within 0.07 points.
+- **Do not name a variable `C` in a script that uses statsmodels formulas.**
+  It shadows patsy's `C()` and fails as "'list' object is not callable".
+- **Weak stations decode better at higher load** (W3TM-10, N3DXC-2), which is
+  propagation driving both, not collisions. Any decode-against-load figure
+  carries that confound.
+- **The parser keeps Dire Wolf's decoded speed** (`kmh`, from the "N km/h
+  (M MPH)" line after each frame) and the first decoded line (`desc`). Third
+  party frames (`}`) carry someone else's position, so `mobile_sources()`
+  excludes them: a station is "moving" if at least 10% and at least 3 of its
+  own position reports show 10 km/h or more. Without that exclusion, fixed
+  iGates such as KB2WAC-1 that gate third-party traffic show up as mobile.
+  On 2026-12-20: about half the stations sending positions moved, but they
+  carried 8% to 10% of the airtime. **Separate the SANTA* trackers**; their
+  test runs made the Dec 18 and 19 09:00 to 10:00 peak, not commuters.
+- **W3YA-1 is in the slot table through `DRIFTING`** in
+  `channel_load_decode.py` (added 2026-12-20): its 91 B beacon only, against
+  a local period (median of the 21 nearest one-period gaps, 3% tolerance),
+  because its clock is ~23% slow and wanders ~2% a day and fails the strict
+  timer test. 995 of 1,560 decoded (63.8%), matching the 62% in the W3YA-1
+  notes; odds ratio per 5 points 1.05 (0.91 to 1.20). Its 84 B stream
+  interleaves two schedules and is left out. Distances from the FN10cs
+  center: W3TM-10 5.7 km, W3YA-1 10.3, K3DNA 26.1, WO3T-1 41.9, KE4MHE-10
+  56.4, W3VO-1 59.5, N3SNN-3 74.2, N3DXC-2 99.2. **When reading own-beacon
+  relays by W3YA-1, remember this receiver misses ~36% of W3YA-1's
+  transmissions**; its own beacons show no load effect, so a load effect on
+  its relays points at W3YA-1's input.
+- **SmartBeaconing stations cannot be measured with the missed-beacon
+  method**, which needs a fixed timer. Only fixed-timer digipeater beacons
+  and this station's own beacons give a known number sent.
+- **Own-beacon relays against load fall from 82% to 71% across bins, but most
+  of that is day and hour**: odds ratio per 5 points 0.835 raw, 0.905
+  (0.781 to 1.048) with day and hour fixed effects. W3YA-1 alone holds at
+  0.899 (0.841 to 0.961). 4,606 of the 5,191 beacons are the 11-14 to 11-20
+  two-minute week, so check any new figure against day fixed effects.
+
 ### W3YA-1's own settings, its slow clock and its low deviation (2026-12-18)
 
 W3YA-1's manager read the KPC-3+ `DISPLAY` listing on 2026-12-18. The redacted
