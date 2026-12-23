@@ -2950,6 +2950,18 @@ between the last archive run (19:22 local) and the reboot exist nowhere and
 stay missing. Tested in `test_web_logging.py`; deployed the same day, with
 the previous file kept as `igate_web.py.bak-2026-12-17` on the Pi.
 
+**Santa trackers (updated 2026-12-22).** `santa_maps.py LOGS OUTDIR` draws
+every run of SANTAE (circles), SANTAW (squares) and SANTAA (diamonds) from
+the Pi's dated CSVs (`/opt/aprs-igate/logs/YYYY-MM-DD.log`; scp the days
+needed, they are under 1 MB each). Add a new tracker to `TRACKERS` and
+`SHAPE`. `santa_stops.py LOGS` lists parked stops: speed 0, within 50 m,
+at least 30 transmissions, "sent" = 1 + sum of each gap rounded to the run's
+modal interval (SANTAW 15 s, SANTAE 17 s, SANTAA 11 s). It reproduces four
+of the six stops in the 12-19 update exactly and the other two within a few
+transmissions at the same percentages. Both need folium; they were run in
+the `mesh_geo_analysis` env. SANTAA on 12-22: 627 copies, 390 transmissions,
+47% copied directly, farthest direct 17.0 km at 294 degrees.
+
 **The four returning digipeaters (2026-12-17).** N3DXC-2, N3SNN-3, W3VO-1
 and K3DNA relayed ~1,500 packets a day to this station in early November,
 dropped out between 11-19 and 11-29, and came back 12-15 to 12-17 (13:26Z

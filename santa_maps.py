@@ -2,8 +2,8 @@
 """Santa tracker runs, every copy this station decoded, for the blog article
 `aprs-returning-digipeaters-2026-12` (update of 2026-12-19).
 
-Runs are found in the dated packet logs: each UTC day with packets from SANTAE
-or SANTAW is one run. Nothing about them is hard-coded except the tracker
+Runs are found in the dated packet logs: each UTC day with packets from SANTAE,
+SANTAW or SANTAA is one run. Nothing about them is hard-coded except the tracker
 calls, so the December 24 event is picked up by rerunning this.
 
 Writes to OUTDIR:
@@ -36,8 +36,15 @@ from folium.plugins import TreeLayerControl
 from returning_digis_maps import (DIGIS, HOME_ROUNDED, PATH_STYLE, STATION, km,
                                   label, legend, station)
 
-TRACKERS = ("SANTAE", "SANTAW")
-SHAPE = {"SANTAE": "circle", "SANTAW": "square"}
+TRACKERS = ("SANTAE", "SANTAW", "SANTAA")
+SHAPE = {"SANTAE": "circle", "SANTAW": "square", "SANTAA": "diamond"}
+SHAPE_WORD = {"circle": "circles", "square": "squares", "diamond": "diamonds"}
+GLYPH = {"circle": "&#9679;", "square": "&#9632;", "diamond": "&#9670;"}
+
+
+def shapes_line(trackers):
+    """Legend line naming each tracker's shape, e.g. 'Circles: SANTAE. Squares: SANTAW'."""
+    return ". ".join(f"{SHAPE_WORD[SHAPE[t]].capitalize()}: {t}" for t in trackers)
 STYLE = dict(PATH_STYLE)
 STYLE["N3DXC-2"] = ("Through N3DXC-2", "#b8860b", 3.5)
 RUN_COLORS = ["#d62728", "#2a7ae2", "#14b88a", "#8a4fd8", "#f07a2a", "#555555"]
@@ -122,9 +129,10 @@ def report(run, copies):
 
 
 def marker(tracker, lat, lon, radius, color, tooltip):
-    if SHAPE[tracker] == "square":
+    if SHAPE[tracker] in ("square", "diamond"):
         return folium.RegularPolygonMarker(
-            (lat, lon), number_of_sides=4, rotation=45, radius=radius * 1.15,
+            (lat, lon), number_of_sides=4, rotation=45 if SHAPE[tracker] == "square" else 0,
+            radius=radius * 1.15,
             color=color, weight=1.5, fill=True, fill_color=color, fill_opacity=0.55,
             tooltip=tooltip)
     return folium.CircleMarker((lat, lon), radius=radius, color=color, weight=1.5,
@@ -181,7 +189,7 @@ def path_layers(m, run, copies, prefix="", control=True):
 
 
 def swatch(tracker, color):
-    glyph = "&#9632;" if SHAPE[tracker] == "square" else "&#9679;"
+    glyph = GLYPH[SHAPE[tracker]]
     return f'<span style="color:{color};font-size:15px">{glyph}</span>'
 
 
@@ -197,7 +205,7 @@ def run_map(run, copies, out):
     for p, n in counts.items():
         lab = f"Copied directly from {tracker}" if p == "direct" else STYLE[p][0]
         items.append((f"{lab} ({n})", STYLE[p][1]))
-    shape = "Circles" if SHAPE[tracker] == "circle" else "Squares"
+    shape = SHAPE_WORD[SHAPE[tracker]].capitalize()
     legend(m, f"{tracker}, {short_day(day)} 2026, {len(pos)} copies decoded", items + [
         (f"{shape}: {tracker} copies. Triangles: digipeaters. Pentagon: my iGate", "#555")])
     d = dt.date.fromisoformat(day)
@@ -224,7 +232,7 @@ def all_runs_map(runs, out):
                           "layer": g} for p, lab, k, g in layers],
         })
     tree = {"label": "Santa trackers", "select_all_checkbox": "All", "children": [
-        {"label": f"{t} ({'circles' if SHAPE[t] == 'circle' else 'squares'})",
+        {"label": f"{t} ({SHAPE_WORD[SHAPE[t]]})",
          "select_all_checkbox": True, "children": days}
         for t, days in trackers.items()]}
     digis(m, used_digis([c for cs in runs.values() for c in cs]))
@@ -234,7 +242,7 @@ def all_runs_map(runs, out):
              for p in STYLE
              if any(c["path"] == p for cs in runs.values() for c in cs)]
     legend(m, "Santa trackers: color is the path", items + [
-        ("Circles: SANTAE. Squares: SANTAW", "#555"),
+        (shapes_line(trackers), "#555"),
         ("Layers, top right: tracker, then day (+ opens it), then path", "#555"),
         ("Triangles: digipeaters. Pentagon: my iGate", "#555")])
     path = os.path.join(out, f"{PREFIX}_santa_map.html")
@@ -278,7 +286,7 @@ def by_run_map(runs, out, focus=None, name="santa_runs"):
     station(m)
     folium.LayerControl(collapsed=False).add_to(m)
     legend(m, "Santa tracker runs my iGate decoded", items + [
-        ("Circles: SANTAE. Squares: SANTAW", "#555"),
+        (shapes_line(dict.fromkeys(t for t, _ in runs)), "#555"),
         ("Triangles: digipeaters. Pentagon: my iGate", "#555")])
     path = os.path.join(out, f"{PREFIX}_{name}_map.html")
     m.save(path)
@@ -298,6 +306,8 @@ def main(argv):
     print(by_run_map(runs, out))
     if any(t == "SANTAW" for t, _ in runs):     # a closer view, for a static figure only
         print(by_run_map(runs, out, focus="SANTAW", name="santa_runs_zoom"))
+    if any(t == "SANTAA" for t, _ in runs):
+        print(by_run_map(runs, out, focus="SANTAA", name="santa_runs_santaa_zoom"))
 
 
 if __name__ == "__main__":
