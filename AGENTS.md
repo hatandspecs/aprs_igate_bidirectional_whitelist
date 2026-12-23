@@ -3024,7 +3024,10 @@ the blog draft `aprs-returning-digipeaters-2026-12`. Things that cost time:
   (Fisher p = 0.0002), so inversions stopped being sufficient; surface
   weather shows no pattern; the four stayed on the air throughout (their own
   beacons arrived through other digipeaters every day). Cause unexplained.
-- **Map positions**: this station at its grid-square center; W3TM-10 to 3
+- **Map positions**: this station at its grid-square center in this
+  study's figures (the beacon used FN10cs until 2026-12-23; since then it
+  beacons, and new work should use, the exact position in `igate.conf`);
+  W3TM-10 to 3
   decimals, at the operator's word that he does not hide his location.
 
 **Key login works on the running station (2026-12-17):**
