@@ -58,7 +58,7 @@ plt.rcParams.update({
 })
 
 
-# Windows OPERATIONS.md marks as not comparable for channel load or decoding:
+# Windows docs/station/OPERATIONS.md marks as not comparable for channel load or decoding:
 # the 11-29 preamble and path sweeps, and the 12-18 off-rate baud test.
 EXCLUDE = [("2026-11-29 16:43", "2026-11-29 18:42"), ("2026-12-18 23:32", "2026-12-19 00:33")]
 EXCLUDE = [(pd.Timestamp(a, tz="UTC"), pd.Timestamp(b, tz="UTC")) for a, b in EXCLUDE]

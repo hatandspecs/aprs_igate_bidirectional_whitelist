@@ -8,7 +8,7 @@ Deliberately read-only. There is no POST handler and no code path that writes
 igate.conf, restarts the service, or serves the raw Direwolf log (GatedToday
 reads its `[0L]` lines and emits only callsigns and counts). The whitelist is
 the only thing between APRS-IS and the transmitter, so editing it stays on SSH
-where there is authentication; see README.md.
+where there is authentication; see docs/use/monitoring.md.
 
 Two design points worth keeping:
 

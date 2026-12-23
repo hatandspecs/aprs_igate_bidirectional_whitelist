@@ -39,8 +39,8 @@ worth rejecting on that basis alone:
    quietly edited away.
 
 If the question is "how do I run this", none of this document is required:
-see [README.md](README.md). If it is "how do I build the Pi", see
-[PI-SETUP.md](PI-SETUP.md).
+see [README.md](../../README.md). If it is "how do I build the Pi", see
+[PI-SETUP.md](../build/pi-gate-setup.md).
 
 ---
 

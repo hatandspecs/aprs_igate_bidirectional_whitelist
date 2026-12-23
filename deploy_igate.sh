@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds and runs the bidirectional APRS iGate described in
-# aprs-igate-prototype-test.md, driven by igate.conf. See README.md for full
+# docs/design/design-and-prototype.md, driven by igate.conf. See README.md and docs/ for full
 # setup instructions.
 #
 # Usage (every command takes an optional [config-file], default igate.conf):
@@ -21,7 +21,7 @@
 #                                     mode: stop processes, remove the direwolf
 #                                     package (installed just for this), leave
 #                                     hamlib/alsa-utils (shared with other ham
-#                                     radio software — see README.md).
+#                                     radio software — see docs/build/quickstarts.md).
 #
 #   ./deploy_igate.sh audio [file]    Mixer ranges and received levels.
 #   ./deploy_igate.sh is-running [file] Exit 0 if up; no side effects.
@@ -48,7 +48,7 @@
 # The APRS-IS passcode is never required to live in igate.conf. It is
 # resolved in this order (highest priority first): the IGATE_PASSCODE
 # environment variable, then igate.secrets next to this script (gitignored),
-# then IGLOGIN_PASSCODE in the config file itself. See README.md.
+# then IGLOGIN_PASSCODE in the config file itself. See docs/use/configuration.md, "The passcode".
 
 set -euo pipefail
 
@@ -295,7 +295,7 @@ require() {
   if [[ -z "$val" || "$val" == "$placeholder" ]]; then
     echo "Config: $name is still unset or a placeholder." >&2
     if [[ "$name" == "IGLOGIN_PASSCODE" ]]; then
-      echo "  Set it in igate.secrets, or export IGATE_PASSCODE. See README.md." >&2
+      echo "  Set it in igate.secrets, or export IGATE_PASSCODE. See docs/use/configuration.md." >&2
     fi
     exit 1
   fi
@@ -932,7 +932,7 @@ build_ptt_directive() {
     rig)
       cat <<'PTT'
 # rigctld bridges the radio's separate CAT and PTT serial ports; Direwolf
-# just talks to it over loopback. See README.md.
+# just talks to it over loopback. See docs/build/deployment-modes.md, "Local control ports".
 PTT RIG 2 localhost:4532
 PTT
       ;;
@@ -1097,7 +1097,7 @@ EOF
 
 require_docker() {
   command -v docker >/dev/null || {
-    echo "docker not found on PATH. Install Docker, or see README.md for the Podman equivalent." >&2
+    echo "docker not found on PATH. Install Docker, or see docs/design/design-and-prototype.md for the Podman equivalent." >&2
     exit 1
   }
 }

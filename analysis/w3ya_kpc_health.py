@@ -60,7 +60,7 @@ from scipy.stats import pearsonr, rankdata, spearmanr
 
 FIRST_DAY, LAST_DAY = "2026-11-09", "2026-12-16"   # full local days in the archive
 # My receive audio gain changed at 2026-12-09 02:24 UTC (21:24 EST on 12-08,
-# OPERATIONS.md). Audio levels are compared only before it, inside one gain
+# docs/station/OPERATIONS.md). Audio levels are compared only before it, inside one gain
 # window; counts and timing use the whole span.
 LEVEL_END = dt.datetime(2026, 12, 8, 21, 24)
 

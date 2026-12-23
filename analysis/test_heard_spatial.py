@@ -24,6 +24,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)   # archives and igate.conf live at the repository root
 spec = importlib.util.spec_from_file_location("heard_spatial",
                                               os.path.join(HERE, "heard_spatial.py"))
 hs = importlib.util.module_from_spec(spec)
@@ -231,9 +232,9 @@ def main():
           _raises(lambda: hs.compare(p, q)))
 
     print("\nagainst the real 2026-10-30 capture")
-    real = os.path.join(HERE, "archive-2026-10", "frames-15ft-2026-10-30.log.gz")
+    real = os.path.join(ROOT, "archive-2026-10", "frames-15ft-2026-10-30.log.gz")
     if os.path.isfile(real):
-        conf = os.path.join(HERE, "igate.conf")
+        conf = os.path.join(ROOT, "igate.conf")
         mycall = hs.conf_get(conf, "MYCALL")
         check("MYCALL is readable from the config", bool(mycall), repr(mycall))
         cov = hs.Coverage(hs.Origin(*hs.load_config(conf)), exclude=(mycall,))

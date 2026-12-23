@@ -51,7 +51,7 @@ for byte, the same commands, the same strict whitelist. What differs is a small
 per-machine file, `igate.local.conf`, which the image writes for the Pi: it says
 `DEPLOY_MODE = bare-metal`, and it is where any Pi-specific device paths go. The
 shared `igate.conf` never needs editing for the Pi, so copying it across never
-breaks anything. "Configuration layers" in [README.md](README.md) explains what
+breaks anything. "Configuration layers" in [README.md](../../README.md) explains what
 can override what.
 
 ---
@@ -72,7 +72,7 @@ can override what.
 | *Optional:* a [PiShop UPS HAT](https://www.pishop.us/product/raspberry-pi-ups-hat/) | Carries a DS3231, so it replaces the clock above rather than adding to it. Gives a clean shutdown on mains loss and an unattended boot on mains return. **It needs `dtoverlay=gpio-poweroff` to cut power at the end of the shutdown**, which the default `PI_UPS = auto` writes on every card (it is inert on a bare Pi, and the HAT is detected at boot); see "The UPS HAT" below for the one line that makes it work and the two checks that confirm it. A battery cannot keep the *gateway* on the air, because the radio has its own mains supply and is dark from the first second regardless; what it buys is an unmount before the power goes |
 
 The full parts list, with the reasoning behind each choice, is
-["What it takes to build one" in README.md](README.md#what-it-takes-to-build-one).
+["What it takes to build one" in README.md](hardware.md#what-it-takes-to-build-one).
 
 **On a 3B+ nothing extra is needed.** It has a USB hub chip on the board, and the
 Digirig enumerates in any of its four ports — and, since the radio's sound card is
@@ -82,12 +82,12 @@ found by USB id rather than by port, in *whichever* port, changed at any time.
 connects straight to the processor with no hub chip, and it does not detect the
 Digirig at all, with the USB-C plug either way round. Put a powered USB hub
 between them. The evidence is in
-§16.6 of the [design document](aprs-igate-prototype-test.md), and the symptom is
+§16.6 of the [design document](../design/design-and-prototype.md), and the symptom is
 under Troubleshooting. The FTX-1 plugs straight into a 3A+ without a hub.
 
 Both radios have carried traffic on a pi-gate: the VX-6R directly on a 3B+, and
 through a powered hub on a 3A+. See the Quickstarts in
-[README.md](README.md#quickstarts).
+[README.md](quickstarts.md#quickstarts).
 
 **On your laptop**
 
@@ -268,7 +268,7 @@ When it finishes, pull the card out.
      Digirig into the hub; a 3A+ does not detect the Digirig plugged straight in.
      Then Digirig's cable to the radio.
      Tune it to **144.390 MHz FM by hand**, and set it up as in "Yaesu VX-6R on a
-     Digirig Lite" in [README.md](README.md#yaesu-vx-6r-on-a-digirig-lite),
+     Digirig Lite" in [README.md](radio-setup.md#yaesu-vx-6r-on-a-digirig-lite),
      receive battery saver off above all. Nothing on the Pi can set or check the
      frequency.
 3. Power last. The Pi has no power switch — plugging it in boots it.
@@ -491,12 +491,12 @@ main README.
 `igate.test.conf` in the project directory is a ready-made test that forces
 every transmission through a named digipeater and gates only what that
 digipeater repeated. It leaves `igate.conf` alone — see "Forcing a digipeat
-path" in [README.md](README.md), and the instructions in the file's own header.
+path" in [README.md](../../README.md), and the instructions in the file's own header.
 
 For the full set of on-air tests — proving your transmitted signal is
 decodable, proving the whitelist drops what it should, and the round trip
 through the SMS gateway — follow **Testing it** in
-[README.md](README.md#testing-it). Those procedures are identical on the Pi;
+[README.md](../use/testing.md#testing-it). Those procedures are identical on the Pi;
 just swap `docker exec -i aprs-igate kissutil` for plain `kissutil`.
 
 Confirm the local control ports are shut:
@@ -815,7 +815,7 @@ ignores packets starting with `}` never shows the message and never acknowledges
 it. The monitor then shows `IS GATED` on every retry, and the sender's gateway
 keeps resending. Send a new recipient a test message first: an `RF RX` line
 carrying `:ack` from their call proves it works. See "Editing the whitelist" in
-[README.md](README.md#editing-the-whitelist).
+[README.md](../use/configuration.md#editing-the-whitelist).
 
 ---
 
@@ -947,6 +947,8 @@ and a freshly built one cannot drift apart.
 ./build_pi_image.sh watchdog-files          # writes pi-build/watchdog/
 rsync -av \
   --exclude '.git/' --exclude 'run/' --exclude 'pi-build/' \
+  --exclude 'analysis/' --exclude 'docs/' \
+  --exclude 'archive-*' --exclude 'analysis-out' \
   --exclude '__pycache__/' --exclude 'pi.secrets' \
   --exclude 'igate.local.conf' --exclude 'igate.secrets' \
   --exclude 'scratch_notes.txt' \
@@ -1290,7 +1292,7 @@ ends it. Keep the TOT set, and if you are unplugging deliberately, glance at
 
 Making the card literally immune (a read-only overlay root) and getting a clean
 shutdown on unplug (a supercapacitor or battery HAT) are both recorded as future
-work in §15 of the [design document](aprs-igate-prototype-test.md).
+work in §15 of the [design document](../design/design-and-prototype.md).
 
 ---
 
@@ -1571,7 +1573,7 @@ authorized if it is not honored.
 **Gateway transmits but nobody decodes it.** This is the radio, not the Pi. On the
 FTX-1, plain FM modulates from the microphone input rather than the USB codec,
 producing a clean carrier with no data in it. The radio must be in **D-FM**. See
-the radio setup section in [README.md](README.md#radio-setup--the-one-that-matters).
+the radio setup section in [README.md](radio-setup.md#radio-setup--the-one-that-matters).
 On the VX-6R there is no such mode, so the usual cause is transmit level: lower
 `TX_AUDIO_LEVEL` in the Pi's `igate.local.conf`, or the radio's Set Mode 37
 `MCGAIN`, one at a time, and repeat the digipeat test from "Testing it" in

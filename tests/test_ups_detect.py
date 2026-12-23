@@ -14,7 +14,7 @@ import threading
 import time
 import unittest
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repository root; tests/ is one level down
 BASE = 512                     # the sysfs base of a 3B+ on kernel 6.6 and later
 PIN = BASE + 27
 

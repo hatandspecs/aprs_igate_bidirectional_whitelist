@@ -10,3 +10,10 @@ web/
 
 # Per-machine configuration; the container reads none of it.
 igate.local.conf
+
+# Not part of the gateway: analysis scripts and data, documentation.
+analysis/
+docs/
+archive-*
+analysis-out
+pi-build/

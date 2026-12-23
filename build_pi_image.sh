@@ -392,11 +392,18 @@ install_project() {
   sudo mkdir -p "$dest"
 
   # Copy the project without build artifacts, git history, or the host's own
-  # rendered config and pidfiles.
+  # rendered config and pidfiles. analysis/, docs/ and the gitignored data
+  # folders (archive-*, analysis-out) are not part of the gateway and stay
+  # on the build machine. No trailing slash: on this workstation they are
+  # symlinks into another repository, and 'archive-*/' would not match a link.
   sudo rsync -a \
     --exclude '.git/' \
     --exclude 'run/' \
     --exclude 'pi-build/' \
+    --exclude 'analysis/' \
+    --exclude 'docs/' \
+    --exclude 'archive-*' \
+    --exclude 'analysis-out' \
     --exclude '__pycache__/' \
     --exclude 'pi.secrets' \
     --exclude 'igate.local.conf' \
@@ -778,7 +785,7 @@ EOF
 
 # Writes those three files, plus the udev rule, into a directory for copying to a
 # running Pi — the alternative to rebuilding a card for the sake of the watchdog.
-# PI-SETUP.md, "Updating a running pi-gate over SSH", has the copy commands.
+# docs/build/pi-gate-setup.md, "Updating a running pi-gate over SSH", has the copy commands.
 emit_ups_file() {  # script|service  install-dir  seconds
   local which="$1" dir="$2" secs="$3"
   case "$which" in
@@ -1620,7 +1627,7 @@ configure_boot_config() {
   # On every card unless PI_UPS = no: on a bare Pi nothing is wired to GPIO18.
   # timeout_ms is 60000, not 15000: the HAT was measured taking ~15 s to cut,
   # at the old ceiling, and a timeout that expires first strands the Pi halted
-  # on battery (AGENTS.md, PI-SETUP.md).
+  # on battery (AGENTS.md, docs/build/pi-gate-setup.md).
   if [[ "${CFG[PI_UPS]:-auto}" != no ]]; then
     if sudo grep -qE '^dtoverlay=gpio-poweroff' "$cfg"; then
       note "gpio-poweroff overlay already present in config.txt"
@@ -1743,7 +1750,7 @@ cmd_build() {
   echo "  ssh ${CFG[PI_USER]}@${CFG[PI_HOSTNAME]}.local"
   echo "  cd ${CFG[PI_INSTALL_DIR]:-aprs-igate} && ./deploy_igate.sh monitor"
   echo
-  echo "Step-by-step instructions are in PI-SETUP.md."
+  echo "Step-by-step instructions are in docs/build/pi-gate-setup.md."
   echo
   echo "Check the radio's device names on the Pi before trusting the gateway"
   echo "(./deploy_igate.sh config there shows them). They come from the radio"

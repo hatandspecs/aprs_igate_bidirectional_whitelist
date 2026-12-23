@@ -8,11 +8,48 @@ FT-2900R through a Digirig Lite, and on a laptop in Docker.
 
 | Read | For |
 |---|---|
-| `README.md` | What it is, quickstarts, how a message travels |
-| `aprs-igate-prototype-test.md` | Design doc: numbered FR/NFR with honest status, faults found, §15 open items |
-| `PI-SETUP.md` | Building and deploying the Pi image |
+| `README.md` | Short, for someone else: what it is, and how to clone and build a pi-gate or run it under Docker |
+| `docs/README.md` | Index of everything else |
+| `docs/design/design-and-prototype.md` | Design doc: numbered FR/NFR with honest status, faults found, §15 open items |
+| `docs/build/pi-gate-setup.md` | Building and deploying the Pi image, troubleshooting |
 | `igate.conf` | Every setting, documented inline with the evidence behind it |
-| `OPERATIONS.md` | Station log: what was done to the hardware and when, and which date windows are contaminated |
+| `docs/station/OPERATIONS.md` | Station log: what was done to the hardware and when, and which date windows are contaminated |
+| `analysis/README.md` | Index of the analysis scripts |
+
+## Layout (reorganized 2026-12-23)
+
+- **Top level is only what builds and runs a gateway**: `deploy_igate.sh`,
+  `build_pi_image.sh`, the `.conf` and `.example` files, `igate_web.py`,
+  `igate_counts.py`, `igate-archive.sh`, `selftest_inject.py`, `Dockerfile`,
+  `entrypoint.sh`, and `radios/`, `systemd-units/`, `udev/`, `web/`.
+  **Do not move these.** A pi-gate's `/opt/aprs-igate` mirrors this layout and
+  its systemd units name these paths, so a move breaks the next update.
+- **`tests/`** holds the gateway's own tests; each sets `HERE` to the
+  repository root. **`analysis/`** holds every study script, its two tests,
+  `environment-analysis.yml`, `aprsfi.secrets` and the FTX-1 bench configs.
+  Run analysis scripts from the root: `python3 analysis/NAME.py ...`.
+  `heard_spatial.py` reads `igate.conf` from the root.
+- **`analysis/` and `docs/` never reach a pi-gate.** `build_pi_image.sh` and
+  the update `rsync` in `docs/build/pi-gate-setup.md` exclude them, along with
+  `archive-*` and `analysis-out`, which earlier images carried by accident.
+  `.dockerignore` excludes them too. The patterns have no trailing slash on
+  purpose: those names are symlinks now, and `archive-*/` does not match a
+  link, in `.gitignore` or in rsync.
+- **The old 2,600-line README was split by section** into `docs/build/`
+  (hardware, quickstarts, radio setup, pi-gate design, deployment modes),
+  `docs/use/` (commands, configuration, monitoring, testing, safety) and
+  `docs/design/how-a-message-travels.md`, text unchanged and heading levels
+  kept, so the old anchors still work in their new files. Notes below that say
+  "README, <section>" mean the file holding that section now.
+- **The data lives in the private `hamradio-source` repository**, in
+  `lab-notebook/aprs-igate/`, since 2026-12-23. `archive-2026-10`,
+  `archive-2026-11-28`, `archive-2026-12-20` and `analysis-out` here are
+  gitignored symlinks to it, so every path in this file still works. **A new
+  capture goes there**: make the folder in `lab-notebook/aprs-igate/` and
+  symlink it here, or it is a local-only copy again. Three tests use
+  `archive-2026-10/` when it is present and skip those checks when not; on a
+  fresh clone without hamradio-source they skip. `run/` and `pi-build/` stay
+  here and stay local.
 
 The design doc separates **Specification** (what it must do) from **Findings**
 (what was observed). Keep that separation when editing it.
@@ -63,11 +100,11 @@ The design doc separates **Specification** (what it must do) from **Findings**
   from the other direction. **Only an acknowledgement proves the air path**,
   which is what `selftest` is for, and at four hours it can be that long
   before anything notices. Write deliberate radio-off windows into
-  `OPERATIONS.md`; nothing else will record them.
+  `docs/station/OPERATIONS.md`; nothing else will record them.
 - **A mast that has dropped a section leaves no trace in any data**
   (2026-11-01). It degrades marginal paths and nothing else, which is
   indistinguishable from weather. Guy tension is a scheduled visual check, not
-  a troubleshooting step, and the height belongs in `OPERATIONS.md` whenever
+  a troubleshooting step, and the height belongs in `docs/station/OPERATIONS.md` whenever
   it is confirmed -- a reach figure is only as good as the last time somebody
   counted the segments.
 - **Taped telescoping joints are the root cause of both mast failures**
@@ -215,22 +252,22 @@ The design doc separates **Specification** (what it must do) from **Findings**
 ./deploy_igate.sh monitor     # live packet flow
 
 ./igate-archive.sh            # daily archive + summary row; safe to run by hand
-./heard_spatial.py CAPTURE    # receive coverage per 2 km cell; safe, reads only
+analysis/heard_spatial.py CAPTURE    # receive coverage per 2 km cell; safe, reads only
 ./igate_counts.py --day D LOG # exact per-UTC-day traffic counts; safe, reads only
-./digi_relay_audit.py LOGDIR  # who relayed what, at what length; safe, reads only
-./beacon_repeat_rate.py LOGDIR# how often each digi repeats us; safe, reads only
-./message_site_map.py OUTDIR  # 2026-11-21 site map, PNG + folium; needs the
+analysis/digi_relay_audit.py LOGDIR  # who relayed what, at what length; safe, reads only
+analysis/beacon_repeat_rate.py LOGDIR# how often each digi repeats us; safe, reads only
+analysis/message_site_map.py OUTDIR  # 2026-11-21 site map, PNG + folium; needs the
                               # repeater_monitoring env and plain python
-./heard_both_ways.py analyze LOGS -o DIR   # who we hear and who hears us, four
-./heard_both_ways.py mobiles DIR           # mobile vs fixed density per cell
-./heard_both_ways.py draw DIR              # ways. analyze is stdlib and runs
+analysis/heard_both_ways.py analyze LOGS -o DIR   # who we hear and who hears us, four
+analysis/heard_both_ways.py mobiles DIR           # mobile vs fixed density per cell
+analysis/heard_both_ways.py draw DIR              # ways. analyze is stdlib and runs
                               # under -I; draw needs the repeater_monitoring
                               # env and plain python. Output is gitignored.
-./test_archive.sh             # 63 checks, incl. replay against archive-2026-10/
-./test_web_logging.py         # 66 checks: the monitor panel's bounds and window
-./test_igate_counts.py        # 37 checks: line classification and day bucketing
-./test_heard_spatial.py       # 51 checks, incl. replay against archive-2026-10/
-./test_beacon_repeat_rate.py  # 32 checks: pairing, dedup, UTC bucketing, CIs
+tests/test_archive.sh             # 63 checks, incl. replay against archive-2026-10/
+tests/test_web_logging.py         # 66 checks: the monitor panel's bounds and window
+tests/test_igate_counts.py        # 37 checks: line classification and day bucketing
+analysis/test_heard_spatial.py       # 51 checks, incl. replay against archive-2026-10/
+analysis/test_beacon_repeat_rate.py  # 32 checks: pairing, dedup, UTC bucketing, CIs
 ```
 
 **`igate-archive.sh` is a separate script, not a subcommand**, run by
@@ -427,11 +464,11 @@ show on marginal paths rather than on stations already solid.
     11-01 and was caught in fifteen minutes, and another slipped on 11-05 and
     took the mast down. Off the air 11-05 22:12 UTC to 11-06 18:00 UTC, back
     up on an angle-iron base stake. Every edge is timestamped to the minute in
-    `OPERATIONS.md`, recovered from the dated packet log -- which is the point.
+    `docs/station/OPERATIONS.md`, recovered from the dated packet log -- which is the point.
     What the edges do **not** fix is the height inside the 10-30 to 11-05
     window: two joints are known to have let go in it, so the mast was
     somewhere at or below its nominal twenty-seven feet and drifting. **A contaminated window with a known start and end is
-    excisable; a contaminated month is not.** Use `OPERATIONS.md`'s
+    excisable; a contaminated month is not.** Use `docs/station/OPERATIONS.md`'s
     data-quality table as the exclusion list and compare matched windows
     between the holes. What cannot be sliced is the aprs.fi monthly page,
     which is one more reason to prefer the station's own log to it.
@@ -653,7 +690,7 @@ day it could not be recovered.
   before it -- which is also what makes it safe to deploy mid-experiment.
 
   The same caution applies to `IGMSP`, `IGFILTER`, `IGTXVIA` and `IGTXLIMIT`:
-  `PI-SETUP.md` says no complaint about them means the version parsed them.
+  `docs/build/pi-gate-setup.md` says no complaint about them means the version parsed them.
   That reasoning is wrong for 1.7. They are believed because their EFFECTS
   have been observed, not because the parser stayed quiet.
 
@@ -937,7 +974,7 @@ full digipeater paths is `run/direwolf.log`, and it is not served over HTTP on
 purpose, because it contains the APRS-IS passcode (`igate_web.py:19`). A path
 question means either the Pi's own logs or aprs.fi.
 
-**aprs.fi is now usable from the workstation.** The key is in `aprsfi.secrets`,
+**aprs.fi is now usable from the workstation.** The key is in `analysis/aprsfi.secrets`,
 gitignored, separate from `igate.secrets` by design: `apply_secrets` in
 `deploy_igate.sh` reports any key there other than `IGLOGIN_PASSCODE` as a
 layer warning, and `build_pi_image.sh` copies that file to the Pi, which has no
@@ -996,7 +1033,7 @@ Coverage is 2026-11-09 03:05 UTC to 2026-12-20 19:19 UTC with one hole,
   stuffed bits / 1200 + 0.03 s tail; the logged timestamp is the frame's end.
 - **`EXCLUDE` in the report script removes the 11-29 16:43 to 18:42 UTC
   sweeps and the 12-18 23:32 to 00:33 UTC off-rate baud test**, per
-  OPERATIONS.md. Add any new contaminated window there, not by hand.
+  docs/station/OPERATIONS.md. Add any new contaminated window there, not by hand.
 - **Periods**: November (Nov 9 to Dec 6, KE4MHE-10 relaying), early December
   (Dec 8 to 16), now (Dec 17 onward); Dec 7 belongs to none. Results on
   2026-12-20: busy 9.02%, 3.71%, 5.73%.
@@ -1127,7 +1164,7 @@ lists them. FRAMES is a directory of `frames-*.log.gz` archive chunks.
   every 7 bits) stops drift building up only while the receiver's timing loop
   out-corrects the gap between clocks; beyond that it slips steadily and
   fails at a fixed time into the frame. So a smaller bit-timing gap COULD set
-  a length edge. **Tested 2026-12-18 and ruled out** (OPERATIONS.md entry,
+  a length edge. **Tested 2026-12-18 and ruled out** (docs/station/OPERATIONS.md entry,
   `w3ya_baud_sweep.sh`, `w3ya_baud_report.py`, archive
   `archive-2026-11-28/experiments-2026-12-18/`): 89 B 0/24 at 1188, 1200 and
   1212 baud while 76 and 83 B relayed at all three; W3YA-1 relayed 76 B sent
@@ -1150,7 +1187,7 @@ lists them. FRAMES is a directory of `frames-*.log.gz` archive chunks.
 - **Every W3YA-1 relay rate this station has measured is likely low by about
   the 62% copy rate.** The zero at 97 B and up survives it.
 - **Compare audio levels only inside one receive-gain window.** The volume
-  knob moved at 2026-12-09 02:24 UTC (OPERATIONS.md); the script stops levels
+  knob moved at 2026-12-09 02:24 UTC (docs/station/OPERATIONS.md); the script stops levels
   at 21:24 EST on 12-08.
 - **The combined beacon train drops 16 back-to-back pairs.** The hourly
   WIDE2-2 and WIDE2-1 beacons sometimes go out 1 to 5 s apart; counted as two
@@ -1165,7 +1202,7 @@ lists them. FRAMES is a directory of `frames-*.log.gz` archive chunks.
   On the slowest days the slot drifts by up to half a minute, so the
   rounded-gap count of beacons sent is good to a few percent, not to a beacon.
 
-**The plan with W3YA-1's manager, in order** (OPERATIONS.md 2026-12-18 entry):
+**The plan with W3YA-1's manager, in order** (docs/station/OPERATIONS.md 2026-12-18 entry):
 
 1. Record the 12-18 visit: when `PACLEN` changed, and whether anything was
    power-cycled or reseated.
@@ -1187,7 +1224,7 @@ lists them. FRAMES is a directory of `frames-*.log.gz` archive chunks.
    Sweep: 74 B control, 83, 89, 95, 99, and 150 B as the positive control.
    Disable the handheld's battery saver, dual watch and APO, and check
    `TXDELAY` against its key-up time before trusting a zero. Not 12-23 to
-   12-26. Log the swap in OPERATIONS.md: new radio, new gain window.
+   12-26. Log the swap in docs/station/OPERATIONS.md: new radio, new gain window.
 5. TNC-only swap into W3YA-1's own radio (aprs-pi-digipeter BENCH-TEST.md
    step 10), same sweep. This one separates the KPC-3+ from the radio.
 
@@ -1198,7 +1235,7 @@ changes need SSH or a site visit.
 
 ### W3YA-1: the whole-archive audit (2026-11-15) supersedes the 97-byte ceiling
 
-**Run `./digi_relay_audit.py <logdir>` before re-deriving any of this.** It
+**Run `analysis/digi_relay_audit.py <logdir>` before re-deriving any of this.** It
 parses every Dire Wolf log, with and without `-T` timestamps, and reports who
 relayed what at which length. Pull the logs first:
 
@@ -2588,7 +2625,7 @@ and write the bounds down when doing so.
 **The four windows with no RF path** are 2026-11-01 14:30-14:45 UTC (15 m),
 2026-11-05 19:46-22:12 UTC (mast on the ground, 2 h 26 m), 2026-11-05 22:12 to
 2026-11-06 18:00 UTC (19 h 48 m), and 2026-11-13 17:31-18:23 UTC (52 m, the
-stop-collar fitting). The full table with the reasons is `OPERATIONS.md`,
+stop-collar fitting). The full table with the reasons is `docs/station/OPERATIONS.md`,
 "Data-quality windows at a glance". **Size the correction to the hole**: the
 19 h 48 m one is worth excising and the 52 m one puts about 2 phantom beacons in
 and is not.
@@ -2930,13 +2967,13 @@ against a fake `/sys` in `test_ups_detect.py`. The same detection is in
 partition and is changeable without a rebuild); keep the two in step.
 
 **The build wrote `timeout_ms=15000` until 2026-12-17**, though this file and
-PI-SETUP.md said 60000. Fixed in `build_pi_image.sh` and `pi.conf`. The
+docs/build/pi-gate-setup.md said 60000. Fixed in `build_pi_image.sh` and `pi.conf`. The
 running station's hand-added `config.txt` line is not affected by a build;
 it was checked on 2026-12-17 and reads 60000.
 
 **The running station is on `PI_UPS = yes` (2026-12-17)**, as is this
 repository's `pi.conf`. `ups-detect.sh` and `igate-hardware.service` were
-installed on it that day with the PI-SETUP.md block, and after a reboot it
+installed on it that day with the docs/build/pi-gate-setup.md block, and after a reboot it
 logged `UPS HAT detected (heartbeat on GPIO27, DS3231 at /dev/rtc0)`, GPIO18
 read `power_ctrl out lo`, and Direwolf was decoding and connected to
 APRS-IS. Its runtime files (`deploy_igate.sh`, `igate.conf` and the rest)
@@ -3166,7 +3203,7 @@ says 28; the five published iGate articles were corrected in place.
 
   **The takedown happened on 2026-11-13 and this did not get done.** The pole
   came down, the collars were fitted and the mast went back up
-  (`OPERATIONS.md`), but the segments were not counted, the erected height was
+  (`docs/station/OPERATIONS.md`), but the segments were not counted, the erected height was
   not written down and no witness marks were painted. So the erected height is
   still an estimate and still load-bearing, and all of this needs another
   takedown. When that happens: count the segments, write the erected height

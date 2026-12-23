@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repository root; tests/ is one level down
 
 spec = importlib.util.spec_from_file_location(
     "igate_web", os.path.join(HERE, "igate_web.py"))
@@ -511,8 +511,7 @@ def main():
         # the two UTC days the window had, the same 6 a day. The defect was
         # that one metric wore two names over two unstated spans.
         print("\nthe page names one metric one way")
-        page = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                            "web", "index.html")
+        page = os.path.join(HERE, "web", "index.html")
         html = open(page, encoding="utf-8").read()
 
         for metric in ("gated to RF", "gated to APRS-IS"):

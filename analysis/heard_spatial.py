@@ -46,6 +46,7 @@ import sys
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)   # igate.conf and igate.local.conf live at the repository root
 
 # A received RF frame. `[0L]` is this station TRANSMITTING and must not be
 # counted as a reception -- it is the gateway's own beacons and the traffic it
@@ -251,7 +252,7 @@ class Coverage:
 def conf_get(conf_path, key):
     """One setting, last definition wins, local overrides base."""
     out = ""
-    for f in (conf_path, os.path.join(HERE, "igate.local.conf")):
+    for f in (conf_path, os.path.join(ROOT, "igate.local.conf")):
         if not os.path.isfile(f):
             continue
         with open(f, errors="replace") as fh:
@@ -431,7 +432,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("inputs", nargs="*", help="console logs (.log/.gz) or dated CSVs")
-    ap.add_argument("--conf", default=os.path.join(HERE, "igate.conf"))
+    ap.add_argument("--conf", default=os.path.join(ROOT, "igate.conf"))
     ap.add_argument("--label", default="capture")
     ap.add_argument("--out-dir", default=".")
     ap.add_argument("--lat", type=float), ap.add_argument("--lon", type=float)

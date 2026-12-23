@@ -16,7 +16,7 @@
 # Prints one line per check and exits non-zero on the first failure.
 set -uo pipefail
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"   # the repository root; tests/ is one level down
 PASS=0; FAIL=0
 
 ok()   { PASS=$((PASS+1)); printf '  PASS  %s\n' "$1"; }

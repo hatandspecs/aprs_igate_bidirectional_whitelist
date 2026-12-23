@@ -47,7 +47,7 @@ Needs `KISS_PORT = 8001` in **igate.conf**, not igate.local.conf: the local
 layer accepts only DEPLOY_MODE, RADIO, WEB_*, DEVICE_WAIT, RF_QUIET_MINUTES and
 hardware keys, and silently ignores anything else after warning about it. The
 port is unauthenticated and on 0.0.0.0, so set it back to 0 and restart when
-finished. The full teardown is in README.md under "Link length sweep".
+finished. The full teardown is in docs/design/how-a-message-travels.md under "Link length sweep".
 """
 import argparse
 import datetime

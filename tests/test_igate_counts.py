@@ -22,7 +22,7 @@ import os
 import sys
 import tempfile
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the repository root; tests/ is one level down
 spec = importlib.util.spec_from_file_location(
     "igate_counts", os.path.join(HERE, "igate_counts.py"))
 ic = importlib.util.module_from_spec(spec)
